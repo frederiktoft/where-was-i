@@ -25,7 +25,10 @@ internal sealed class FakeSettingsStore(AppSettings settings) : ISettingsStore
 
     public int SaveCount { get; private set; }
 
-    public Task<AppSettings> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(Current);
+    public Exception? LoadError { get; set; }
+
+    public Task<AppSettings> LoadAsync(CancellationToken cancellationToken) =>
+        LoadError is null ? Task.FromResult(Current) : Task.FromException<AppSettings>(LoadError);
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
     {

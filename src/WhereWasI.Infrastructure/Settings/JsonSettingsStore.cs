@@ -20,13 +20,25 @@ internal sealed class JsonSettingsStore(string filePath) : ISettingsStore
         await using var stream = File.OpenRead(filePath);
         try
         {
-            return await JsonSerializer.DeserializeAsync<AppSettings>(stream, SerializerOptions, cancellationToken)
-                ?? new AppSettings();
+            var settings = await JsonSerializer.DeserializeAsync<AppSettings>(stream, SerializerOptions, cancellationToken);
+            return settings is null ? new AppSettings() : WithoutNullLists(settings);
         }
         catch (JsonException ex)
         {
             throw new InvalidDataException($"The settings file '{filePath}' is not valid JSON: {ex.Message}", ex);
         }
+    }
+
+    /// <summary>An explicit <c>null</c> in the file replaces a list default; treat it as not set.</summary>
+    private static AppSettings WithoutNullLists(AppSettings settings)
+    {
+        var defaults = new AppSettings();
+        return settings with
+        {
+            RootFolders = settings.RootFolders ?? defaults.RootFolders,
+            AdditionalEmails = settings.AdditionalEmails ?? defaults.AdditionalEmails,
+            ExcludedFolderNames = settings.ExcludedFolderNames ?? defaults.ExcludedFolderNames,
+        };
     }
 
     public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)

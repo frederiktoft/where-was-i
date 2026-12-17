@@ -20,8 +20,8 @@ public interface IGitHistoryReader
     /// <summary>Commits reachable from local branches or HEAD with author date in range, all authors, newest first, including changed files.</summary>
     Task<IReadOnlyList<Commit>> GetCommitsAsync(RepositoryInfo repository, DateRange range, CancellationToken cancellationToken);
 
-    /// <summary>Commits on local branches that are not on any remote-tracking branch, newest first. File lists may be empty.</summary>
-    Task<IReadOnlyList<Commit>> GetUnpushedCommitsAsync(RepositoryInfo repository, int maxCount, CancellationToken cancellationToken);
+    /// <summary>All commits on local branches that are not on any remote-tracking branch, newest first. File lists may be empty.</summary>
+    Task<IReadOnlyList<Commit>> GetUnpushedCommitsAsync(RepositoryInfo repository, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Stash>> GetStashesAsync(RepositoryInfo repository, CancellationToken cancellationToken);
 }

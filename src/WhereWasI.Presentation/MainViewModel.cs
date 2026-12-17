@@ -115,7 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _settings = await _settingsStore.LoadAsync(cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException or InvalidOperationException)
         {
             ErrorMessage = $"Could not load settings, using defaults: {ex.Message}";
         }

@@ -8,7 +8,7 @@ namespace WhereWasI.Infrastructure.Git;
 internal static partial class GitRefParser
 {
     public const string Format =
-        "%(refname:lstrip=2)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:iso-strict)%00";
+        "%(refname:lstrip=2)%1f%(upstream:short)%1f%(upstream:track)%1f%(committerdate:iso-strict)%1f%(authoremail:trim)%00";
 
     public static IReadOnlyList<BranchStatus> ParseBranches(string output)
     {
@@ -22,7 +22,7 @@ internal static partial class GitRefParser
             }
 
             var fields = line.Split('\x1f');
-            if (fields.Length != 4)
+            if (fields.Length != 5)
             {
                 throw new FormatException($"Unexpected git for-each-ref record: '{line}'.");
             }
@@ -34,7 +34,8 @@ internal static partial class GitRefParser
                 Ahead: ReadCount(AheadPattern(), track),
                 Behind: ReadCount(BehindPattern(), track),
                 UpstreamGone: track == "[gone]",
-                LastCommitDate: fields[3].Length == 0 ? null : GitLogParser.ParseDate(fields[3])));
+                LastCommitDate: fields[3].Length == 0 ? null : GitLogParser.ParseDate(fields[3]),
+                LastCommitAuthorEmail: fields[4].Length == 0 ? null : fields[4]));
         }
 
         return branches;

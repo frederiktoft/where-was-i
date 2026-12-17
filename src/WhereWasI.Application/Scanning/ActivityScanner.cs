@@ -11,8 +11,6 @@ internal sealed class ActivityScanner(
     IGitIdentityReader identityReader,
     TimeProvider timeProvider) : IActivityScanner
 {
-    internal const int MaxUnpushedCommits = 500;
-
     public async Task<ScanResult> ScanAsync(ScanRequest request, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         var scannedAt = timeProvider.GetUtcNow();
@@ -24,6 +22,7 @@ internal sealed class ActivityScanner(
 
         var snapshots = new RepositorySnapshot[repositories.Count];
         var completed = 0;
+        var progressLock = new Lock();
         var options = new ParallelOptions
         {
             MaxDegreeOfParallelism = Math.Max(1, request.MaxParallelism),
@@ -34,7 +33,11 @@ internal sealed class ActivityScanner(
         {
             var repository = repositories[index];
             snapshots[index] = await ScanRepositoryAsync(repository, request.Range, scannedAt, token);
-            progress?.Report(new ScanProgress(Interlocked.Increment(ref completed), repositories.Count, repository.Name));
+            lock (progressLock)
+            {
+                completed++;
+                progress?.Report(new ScanProgress(completed, repositories.Count, repository.Name));
+            }
         });
 
         var ordered = snapshots.OrderBy(s => s.Repository.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -50,7 +53,7 @@ internal sealed class ActivityScanner(
             var refs = await branchReader.GetRefsAsync(repository, cancellationToken);
             var commits = await historyReader.GetCommitsAsync(repository, range, cancellationToken);
             var unpushed = refs.Remotes.Count > 0
-                ? await historyReader.GetUnpushedCommitsAsync(repository, MaxUnpushedCommits, cancellationToken)
+                ? await historyReader.GetUnpushedCommitsAsync(repository, cancellationToken)
                 : [];
             var stashes = await historyReader.GetStashesAsync(repository, cancellationToken);
 

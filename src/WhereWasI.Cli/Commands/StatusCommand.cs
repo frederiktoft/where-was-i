@@ -32,7 +32,9 @@ internal static class StatusCommand
             }
 
             var now = DateTimeOffset.Now;
-            var range = new DateRange(now.AddDays(-settings.DefaultDays), TimeRangeParser.StartOfTomorrow(now, TimeZoneInfo.Local));
+            var range = new DateRange(
+                TimeRangeParser.StartOfRecentDays(now, TimeZoneInfo.Local, settings.DefaultDays),
+                TimeRangeParser.StartOfTomorrow(now, TimeZoneInfo.Local));
             var json = parseResult.GetValue(format) == CommonOptions.Json;
             var scan = await ScanRunner.ScanAsync(services, settings, range, showProgress: !json, cancellationToken);
             var overviews = RepositoryOverviewBuilder.BuildAll(scan);

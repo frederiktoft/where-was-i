@@ -24,7 +24,7 @@ internal static class TimelineCommand
         var format = CommonOptions.Format();
         var since = new Option<string>("--since")
         {
-            Description = $"Start of the period ({TimeRangeParser.Help}). Default: the configured number of days ago.",
+            Description = $"Start of the period ({TimeRangeParser.Help}). Default: the configured number of days, today included.",
             HelpName = "when",
         };
         var until = new Option<string>("--until")
@@ -70,7 +70,7 @@ internal static class TimelineCommand
             var now = DateTimeOffset.Now;
             var from = parseResult.GetValue(since) is { } sinceText && TimeRangeParser.TryParseSince(sinceText, now, timeZone, out var s)
                 ? s
-                : now.AddDays(-settings.DefaultDays);
+                : TimeRangeParser.StartOfRecentDays(now, timeZone, settings.DefaultDays);
             var to = parseResult.GetValue(until) is { } untilText && TimeRangeParser.TryParseUntil(untilText, now, timeZone, out var u)
                 ? u
                 : TimeRangeParser.StartOfTomorrow(now, timeZone);

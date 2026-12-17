@@ -115,7 +115,7 @@ public sealed class ActivityScannerTests
         public Task<IReadOnlyList<Commit>> GetCommitsAsync(RepositoryInfo repository, DateRange range, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Commit>>([Commit("1", ScannedAt.AddHours(-1))]);
 
-        public Task<IReadOnlyList<Commit>> GetUnpushedCommitsAsync(RepositoryInfo repository, int maxCount, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<Commit>> GetUnpushedCommitsAsync(RepositoryInfo repository, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _unpushedCalls);
             return Task.FromResult<IReadOnlyList<Commit>>([]);

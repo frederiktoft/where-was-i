@@ -16,7 +16,7 @@ public enum WarningKind
 public sealed record RepositoryWarning(WarningKind Kind, string Message, string? Branch = null);
 
 /// <summary>Current state of one repository: "where was I" in this repo, and what is at risk.</summary>
-/// <param name="LastActivity">Latest of: my commits in range, uncommitted file times, stash dates, branch tips.</param>
+/// <param name="LastActivity">Latest of: my commits in range, uncommitted file times, stash dates, tips of branches whose last commit is mine.</param>
 public sealed record RepositoryOverview(
     RepositoryInfo Repository,
     string? CurrentBranch,

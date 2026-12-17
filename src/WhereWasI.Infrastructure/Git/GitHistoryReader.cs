@@ -24,12 +24,11 @@ internal sealed class GitHistoryReader : IGitHistoryReader
     }
 
     public async Task<IReadOnlyList<Commit>> GetUnpushedCommitsAsync(
-        RepositoryInfo repository, int maxCount, CancellationToken cancellationToken)
+        RepositoryInfo repository, CancellationToken cancellationToken)
     {
         var result = await GitRunner.RunAsync(
             repository.Path,
-            ["log", "--branches", "--not", "--remotes", $"--max-count={maxCount.ToString(CultureInfo.InvariantCulture)}",
-                "--source", "-z", $"--format={GitLogParser.Format}", "--"],
+            ["log", "--branches", "--not", "--remotes", "--source", "-z", $"--format={GitLogParser.Format}", "--"],
             cancellationToken);
 
         return GitLogParser.Parse(result.Output);

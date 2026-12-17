@@ -112,6 +112,19 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task A_corrupt_settings_file_falls_back_to_defaults_and_shows_the_error()
+    {
+        var vm = Create(WithRoots(), out var store);
+        store.LoadError = new InvalidDataException("The settings file 'x' is not valid JSON");
+
+        await vm.InitializeAsync();
+
+        Assert.True(vm.IsEmptyState);
+        Assert.Contains("not valid JSON", vm.ErrorMessage, StringComparison.Ordinal);
+        Assert.Empty(_scanner.Requests);
+    }
+
+    [Fact]
     public async Task A_failing_scan_is_reported_as_an_error()
     {
         _scanner.Result = _ => throw new InvalidOperationException("boom");

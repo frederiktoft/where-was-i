@@ -120,7 +120,9 @@ public static class RepositoryOverviewBuilder
         var candidates = snapshot.Commits.Where(c => identity.Matches(c.AuthorEmail)).Select(c => (DateTimeOffset?)c.AuthorDate)
             .Concat(snapshot.WorkingTree.Entries.Select(e => e.LastModified))
             .Concat(snapshot.Stashes.Select(s => (DateTimeOffset?)s.Date))
-            .Concat(snapshot.Refs.Branches.Select(b => b.LastCommitDate));
+            .Concat(snapshot.Refs.Branches
+                .Where(b => b.LastCommitAuthorEmail is not null && identity.Matches(b.LastCommitAuthorEmail))
+                .Select(b => b.LastCommitDate));
 
         return candidates.Max();
     }

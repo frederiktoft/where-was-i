@@ -61,6 +61,19 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Null_lists_fall_back_to_their_defaults()
+    {
+        var path = _temp.Combine("nulls.json");
+        await File.WriteAllTextAsync(path, """{ "rootFolders": null, "additionalEmails": null, "excludedFolderNames": null }""");
+
+        var settings = await new JsonSettingsStore(path).LoadAsync(CancellationToken.None);
+
+        Assert.Empty(settings.RootFolders);
+        Assert.Empty(settings.AdditionalEmails);
+        Assert.Equal(new AppSettings().ExcludedFolderNames, settings.ExcludedFolderNames);
+    }
+
+    [Fact]
     public async Task Corrupt_file_throws_with_the_path_in_the_message()
     {
         var path = _temp.Combine("corrupt.json");

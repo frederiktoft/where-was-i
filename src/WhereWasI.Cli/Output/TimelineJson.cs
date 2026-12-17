@@ -47,7 +47,7 @@ internal sealed record CommitEventDto(
 
 internal sealed record FileDto(string Path, FileChangeKind Kind, string? OldPath, int? LinesAdded, int? LinesDeleted);
 
-/// <param name="TimestampIsApproximate">True when the file time was unknown and the scan time was used.</param>
+/// <param name="TimestampIsApproximate">True for deleted files (time of the nearest existing parent folder) and when the scan time had to be used.</param>
 internal sealed record ChangeEventDto(
     DateTimeOffset Timestamp,
     bool TimestampIsApproximate,

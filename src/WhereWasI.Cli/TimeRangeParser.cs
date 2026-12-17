@@ -34,6 +34,10 @@ internal static class TimeRangeParser
         return TryParseDurationAgo(value, now, out until);
     }
 
+    /// <summary>Start of the last <paramref name="days"/> whole local days, today included (same as the desktop app).</summary>
+    public static DateTimeOffset StartOfRecentDays(DateTimeOffset now, TimeZoneInfo timeZone, int days) =>
+        StartOfDay(Today(now, timeZone).AddDays(1 - Math.Max(1, days)), timeZone);
+
     public static DateTimeOffset StartOfTomorrow(DateTimeOffset now, TimeZoneInfo timeZone) =>
         StartOfDay(Today(now, timeZone).AddDays(1), timeZone);
 

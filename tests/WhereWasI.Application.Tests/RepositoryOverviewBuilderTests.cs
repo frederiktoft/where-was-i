@@ -128,6 +128,18 @@ public sealed class RepositoryOverviewBuilderTests
     }
 
     [Fact]
+    public void Last_activity_counts_branch_tips_only_when_the_tip_is_mine()
+    {
+        var snapshot = Snapshot(Repo("a"), branches:
+        [
+            new BranchStatus("main", "origin/main", 0, 0, false, ScannedAt.AddMinutes(-10), Colleague),
+            new BranchStatus("feature", "origin/feature", 0, 0, false, ScannedAt.AddDays(-3), Me),
+        ]);
+
+        Assert.Equal(ScannedAt.AddDays(-3), RepositoryOverviewBuilder.Build(snapshot, Identity).LastActivity);
+    }
+
+    [Fact]
     public void BuildAll_orders_by_last_activity_with_inactive_repositories_last()
     {
         var scan = Scan(

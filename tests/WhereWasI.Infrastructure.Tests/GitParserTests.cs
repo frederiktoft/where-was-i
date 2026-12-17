@@ -48,6 +48,18 @@ public sealed class GitLogParserTests
     }
 
     [Fact]
+    public void Subject_may_contain_the_record_separator()
+    {
+        var output =
+            $"\u001e{Sha1}\u001fA\u001fa@x\u001f2026-01-02T00:00:00Z\u001f2026-01-02T00:00:00Z\u001fmain\u001fbefore\u001eafter\0" +
+            $"\u001e{Sha2}\u001fA\u001fa@x\u001f2026-01-01T00:00:00Z\u001f2026-01-01T00:00:00Z\u001fmain\u001fnext\0";
+
+        var commits = GitLogParser.Parse(output);
+
+        Assert.Equal(["before\u001eafter", "next"], commits.Select(c => c.Subject));
+    }
+
+    [Fact]
     public void Subject_may_contain_separator_characters_and_quotes()
     {
         var output = $"\u001e{Sha1}\u001fA\u001fa@x\u001f2026-01-01T00:00:00Z\u001f2026-01-01T00:00:00Z\u001fHEAD\u001fodd | \u001f \"quoted\" æøå\0";
@@ -153,22 +165,22 @@ public sealed class GitRefParserTests
     public void Parses_track_states()
     {
         var output =
-            "main\u001forigin/main\u001f[ahead 2, behind 1]\u001f2026-12-17T09:09:07+01:00\0\n" +
-            "ahead\u001forigin/ahead\u001f[ahead 1]\u001f2026-12-17T09:09:07+01:00\0\n" +
-            "behind\u001forigin/behind\u001f[behind 3]\u001f2026-12-17T09:09:07+01:00\0\n" +
-            "gone\u001forigin/gone\u001f[gone]\u001f2026-12-17T09:09:07+01:00\0\n" +
-            "local/only\u001f\u001f\u001f2026-12-17T09:09:07+01:00\0\n";
+            "main\u001forigin/main\u001f[ahead 2, behind 1]\u001f2026-12-17T09:09:07+01:00\u001fme@example.com\0\n" +
+            "ahead\u001forigin/ahead\u001f[ahead 1]\u001f2026-12-17T09:09:07+01:00\u001fme@example.com\0\n" +
+            "behind\u001forigin/behind\u001f[behind 3]\u001f2026-12-17T09:09:07+01:00\u001fme@example.com\0\n" +
+            "gone\u001forigin/gone\u001f[gone]\u001f2026-12-17T09:09:07+01:00\u001fme@example.com\0\n" +
+            "local/only\u001f\u001f\u001f2026-12-17T09:09:07+01:00\u001fme@example.com\0\n";
 
         var branches = GitRefParser.ParseBranches(output);
 
         var date = new DateTimeOffset(2026, 12, 17, 9, 9, 7, TimeSpan.FromHours(1));
         Assert.Equal(
             [
-                new BranchStatus("main", "origin/main", 2, 1, false, date),
-                new BranchStatus("ahead", "origin/ahead", 1, 0, false, date),
-                new BranchStatus("behind", "origin/behind", 0, 3, false, date),
-                new BranchStatus("gone", "origin/gone", 0, 0, true, date),
-                new BranchStatus("local/only", null, 0, 0, false, date),
+                new BranchStatus("main", "origin/main", 2, 1, false, date, "me@example.com"),
+                new BranchStatus("ahead", "origin/ahead", 1, 0, false, date, "me@example.com"),
+                new BranchStatus("behind", "origin/behind", 0, 3, false, date, "me@example.com"),
+                new BranchStatus("gone", "origin/gone", 0, 0, true, date, "me@example.com"),
+                new BranchStatus("local/only", null, 0, 0, false, date, "me@example.com"),
             ],
             branches);
     }

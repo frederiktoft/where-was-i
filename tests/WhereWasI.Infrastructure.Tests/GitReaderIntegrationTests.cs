@@ -98,7 +98,7 @@ public sealed class GitHistoryIntegrationTests : GitIntegrationTestBase
         var range = new DateRange(TestRepo.DefaultDate.AddYears(-1), TestRepo.DefaultDate.AddYears(1));
 
         Assert.Empty(await History.GetCommitsAsync(repo.Info, range, CancellationToken.None));
-        Assert.Empty(await History.GetUnpushedCommitsAsync(repo.Info, 10, CancellationToken.None));
+        Assert.Empty(await History.GetUnpushedCommitsAsync(repo.Info, CancellationToken.None));
         Assert.Empty(await History.GetStashesAsync(repo.Info, CancellationToken.None));
         var refs = await Branches.GetRefsAsync(repo.Info, CancellationToken.None);
         Assert.Empty(refs.Branches);
@@ -134,7 +134,7 @@ public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
         repo.CommitAll("local 2", Day2.AddHours(1));
         repo.Git("fetch", "-q", "--prune");
 
-        var unpushed = await History.GetUnpushedCommitsAsync(repo.Info, 100, CancellationToken.None);
+        var unpushed = await History.GetUnpushedCommitsAsync(repo.Info, CancellationToken.None);
         var refs = await Branches.GetRefsAsync(repo.Info, CancellationToken.None);
 
         Assert.Equal(["local 2", "local 1"], unpushed.Select(c => c.Subject));
@@ -143,13 +143,11 @@ public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
         var main = refs.Branches.Single(b => b.Name == "main");
         Assert.Equal(("origin/main", 2, 1, false), (main.Upstream, main.Ahead, main.Behind, main.UpstreamGone));
         Assert.Equal(Day2.AddHours(1), main.LastCommitDate);
+        Assert.Equal("author@example.com", main.LastCommitAuthorEmail);
         var feat = refs.Branches.Single(b => b.Name == "feat");
         Assert.Equal(("origin/feat", true), (feat.Upstream, feat.UpstreamGone));
         var localOnly = refs.Branches.Single(b => b.Name == "local-only");
         Assert.Null(localOnly.Upstream);
-
-        var limited = await History.GetUnpushedCommitsAsync(repo.Info, 1, CancellationToken.None);
-        Assert.Single(limited);
     }
 }
 

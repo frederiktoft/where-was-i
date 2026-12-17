@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using WhereWasI.Domain;
 
@@ -9,6 +10,7 @@ internal static class GitLogParser
     private const char RecordSeparator = '\x1e';
     private const char FieldSeparator = '\x1f';
     private const int FieldCount = 7;
+    private static readonly SearchValues<char> HexDigits = SearchValues.Create("0123456789abcdef");
 
     /// <summary>The subject is last so that separators inside it cannot shift the other fields.</summary>
     public const string Format = "%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%cI%x1f%S%x1f%s";
@@ -16,7 +18,7 @@ internal static class GitLogParser
     public static IReadOnlyList<Commit> Parse(string output)
     {
         var commits = new List<Commit>();
-        foreach (var record in output.Split(RecordSeparator, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var record in Records(output))
         {
             var headerEnd = record.IndexOf('\0', StringComparison.Ordinal);
             var header = headerEnd < 0 ? record : record[..headerEnd];
@@ -40,6 +42,34 @@ internal static class GitLogParser
         }
 
         return commits;
+    }
+
+    /// <summary>
+    /// Splits on the record separator, rejoining pieces that do not start with "&lt;sha&gt;\x1f":
+    /// those come from a separator character inside a commit subject.
+    /// </summary>
+    private static List<string> Records(string output)
+    {
+        var records = new List<string>();
+        foreach (var part in output.Split(RecordSeparator))
+        {
+            if (records.Count > 0 && !StartsWithSha(part))
+            {
+                records[^1] += RecordSeparator + part;
+            }
+            else if (part.Length > 0)
+            {
+                records.Add(part);
+            }
+        }
+
+        return records;
+    }
+
+    private static bool StartsWithSha(string part)
+    {
+        var end = part.IndexOf(FieldSeparator, StringComparison.Ordinal);
+        return end is 40 or 64 && part.AsSpan(0, end).ContainsAnyExcept(HexDigits) is false;
     }
 
     internal static DateTimeOffset ParseDate(string value) =>
