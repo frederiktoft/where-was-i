@@ -10,8 +10,8 @@
 | 4 | Reflog events, work-time estimates, ticket grouping, Markdown export, open in editor/terminal/Explorer | Done (`6b9481c`) |
 | — | Review fixes for Phase 4 | Done (`3ad4469`) |
 | 5 | Claude skill on top of `--format json`; optional MCP server | Planned |
-| 6 | Continuous integration with GitHub Actions | Workflow added; first run on the first push |
-| 7 | Portable release builds | Built; release workflow not yet run |
+| 6 | Continuous integration with GitHub Actions | Done (`553fe88`, `286c225`); Linux job, branch protection and CodeQL not done |
+| 7 | Portable release builds | Done (`04d34d8`, `3907bd6`); released as `v0.1.0` |
 
 ## Phase 4 review fixes
 
@@ -97,8 +97,13 @@ other MCP clients use the data.
 
 The repository is on GitHub (`frederiktoft/where-was-i`).
 
-**Status:** `.github/workflows/ci.yml`, `.github/dependabot.yml` and `global.json` are in place, and the
-workflow's commands pass locally. It has not run on GitHub yet, because nothing has been pushed.
+**Status:** `.github/workflows/ci.yml`, `.github/dependabot.yml` and `global.json` are in place, and CI
+passes on GitHub.
+- **First run:** it failed two CLI text tests, because Spectre.Console turns ANSI codes on when it
+  detects GitHub Actions. The test console now disables that detection (`286c225`).
+- **Dependabot:** its first two pull requests (Microsoft.NET.Test.Sdk 18.13.0 and
+  xunit.runner.visualstudio 4.0.2) passed CI and are merged.
+
 Not done yet: the Linux job, branch protection and CodeQL. The NuGet cache uses `actions/cache` keyed on
 `Directory.Packages.props` and the project files, because `setup-dotnet`'s own cache needs lock files.
 
@@ -134,8 +139,14 @@ blocks it.
 **Goal:** download a zip, unzip anywhere, run. No .NET installation, no installer, and settings kept
 next to the executable when wanted.
 
-**Status:** built, and tried from a freshly unzipped folder. The release workflow has not run on
-GitHub yet.
+**Status:** released as [`v0.1.0`](https://github.com/frederiktoft/where-was-i/releases/tag/v0.1.0)
+(17 December 2026).
+- **How it was tested:** before tagging, a manual run of the release workflow built the zip on GitHub.
+  That zip was downloaded and its checksum checked, and both executables were run from the unzipped
+  folder.
+- **Release notes:** GitHub's generated notes only list merged pull requests, so they were replaced by
+  hand with a summary of the release. Write a summary again for each release, unless changes start
+  going through pull requests.
 
 ### What is built
 
