@@ -20,7 +20,7 @@ if (Console.IsOutputRedirected)
 
 var settingsOption = new Option<string?>("--settings")
 {
-    Description = @"Settings file location (default: %APPDATA%\WhereWasI\settings.json).",
+    Description = @"Settings file location (default: settings.json next to wherewasi for a portable copy, otherwise %APPDATA%\WhereWasI\settings.json).",
     HelpName = "path",
     Recursive = true,
 };

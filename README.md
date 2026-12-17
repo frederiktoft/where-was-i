@@ -32,6 +32,18 @@ dotnet run --project src/WhereWasI.Cli -- timeline --root C:\Git --since 7d
 dotnet test WhereWasI.slnx
 ```
 
+### Portable version
+
+```powershell
+./eng/publish-portable.ps1 -Version 0.1.0
+```
+
+This builds `artifacts/portable/WhereWasI-0.1.0-win-x64.zip`. Unzip it anywhere and run
+`WhereWasI.Desktop.exe` or `wherewasi.exe`; no .NET installation is needed. Because the zip contains a
+`portable` file, settings are kept in `settings.json` next to the executables. Without that file they
+go to `%APPDATA%\WhereWasI\settings.json`. Pushing a `v*` tag (e.g. `v0.1.0`) makes
+`.github/workflows/release.yml` publish the zip as a GitHub Release.
+
 GitHub Actions (`.github/workflows/ci.yml`) builds in Release, runs the tests and checks formatting
 (`dotnet format whitespace WhereWasI.slnx --verify-no-changes`) on every push to `main` and every pull
 request.
@@ -54,7 +66,8 @@ for example), set your own: `wherewasi config set-ticket-pattern "(ABC|XYZ)-\d+"
 
 Settings are stored in `%APPDATA%\WhereWasI\settings.json` (root folders, extra e-mail addresses that
 count as "you", discovery depth, excluded folder names, default number of days, work session gap,
-ticket pattern, editor command).
+ticket pattern, editor command). A portable copy keeps them in `settings.json` next to the
+executables instead (see above).
 
 ## Architecture
 

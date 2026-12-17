@@ -20,7 +20,10 @@ public static class ServiceCollectionExtensions
     /// access), so one instance can be shared by parallel repository scans.
     /// </remarks>
     /// <param name="services">The container to add the registrations to.</param>
-    /// <param name="settingsFilePath">Settings JSON location; null uses %APPDATA%\WhereWasI\settings.json.</param>
+    /// <param name="settingsFilePath">
+    /// Settings JSON location; null uses <see cref="SettingsLocation.DefaultFilePath"/> (next to the executable for a
+    /// portable copy, otherwise %APPDATA%\WhereWasI\settings.json).
+    /// </param>
     /// <returns>The same <paramref name="services"/> instance, for chaining.</returns>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string? settingsFilePath = null)
     {
@@ -30,7 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IGitHistoryReader, GitHistoryReader>();
         services.AddSingleton<IReflogReader, GitReflogReader>();
         services.AddSingleton<IGitIdentityReader, GitIdentityReader>();
-        services.AddSingleton<ISettingsStore>(new JsonSettingsStore(settingsFilePath ?? JsonSettingsStore.DefaultFilePath));
+        services.AddSingleton<ISettingsStore>(new JsonSettingsStore(settingsFilePath ?? SettingsLocation.DefaultFilePath));
         return services;
     }
 }

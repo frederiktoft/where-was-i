@@ -18,13 +18,6 @@ internal sealed class JsonSettingsStore(string filePath) : ISettingsStore
     /// </summary>
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    /// <summary>
-    /// The default settings file: <c>WhereWasI\settings.json</c> in the user's application data folder
-    /// (<c>%APPDATA%</c> on Windows).
-    /// </summary>
-    public static string DefaultFilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WhereWasI", "settings.json");
-
     /// <summary>Reads the settings file.</summary>
     /// <param name="cancellationToken">Cancels reading.</param>
     /// <returns>

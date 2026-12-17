@@ -5,6 +5,7 @@ using Spectre.Console;
 using WhereWasI.Application.Abstractions;
 using WhereWasI.Application.Insights;
 using WhereWasI.Cli.Scanning;
+using WhereWasI.Infrastructure.Settings;
 
 namespace WhereWasI.Cli.Commands;
 
@@ -45,7 +46,7 @@ internal static class ConfigCommand
             var settings = await services.GetRequiredService<ISettingsStore>().LoadAsync(cancellationToken);
 
             var grid = new Grid().AddColumn(new GridColumn().NoWrap()).AddColumn();
-            grid.AddRow("[bold]Settings file[/]", Markup.Escape(path is null ? @"%APPDATA%\WhereWasI\settings.json" : Path.GetFullPath(path)));
+            grid.AddRow("[bold]Settings file[/]", Markup.Escape(path is null ? SettingsLocation.DefaultFilePath : Path.GetFullPath(path)));
             grid.AddRow("[bold]Root folders[/]", List(settings.RootFolders));
             grid.AddRow("[bold]Additional e-mails[/]", List(settings.AdditionalEmails));
             grid.AddRow("[bold]Default days[/]", settings.DefaultDays.ToString(CultureInfo.InvariantCulture));

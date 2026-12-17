@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <AssemblyName>WhereWasI</AssemblyName>
+    <AssemblyName>WhereWasI.Desktop</AssemblyName>
     <RootNamespace>WhereWasI.Desktop</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -13,4 +13,13 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
+  <!--
+    Single-file publish: WPF's DirectWriteForwarder.dll is a mixed-mode (C++/CLI) assembly, which .NET cannot load
+    from inside the bundle, so it is published next to the executable, like WPF's native libraries.
+  -->
+  <Target Name="PublishMixedModeAssembliesBesideTheBundle" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'DirectWriteForwarder'" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
 </Project>

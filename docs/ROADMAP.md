@@ -11,7 +11,7 @@
 | — | Review fixes for Phase 4 | Done (`3ad4469`) |
 | 5 | Claude skill on top of `--format json`; optional MCP server | Planned |
 | 6 | Continuous integration with GitHub Actions | Workflow added; first run on the first push |
-| 7 | Portable release builds | Planned |
+| 7 | Portable release builds | Built; release workflow not yet run |
 
 ## Phase 4 review fixes
 
@@ -134,60 +134,61 @@ blocks it.
 **Goal:** download a zip, unzip anywhere, run. No .NET installation, no installer, and settings kept
 next to the executable when wanted.
 
-### Builds
+**Status:** built, and tried from a freshly unzipped folder. The release workflow has not run on
+GitHub yet.
 
-| Artifact | How | Approximate size |
-|---|---|---|
-| Desktop, self-contained | `dotnet publish src/WhereWasI.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true` | 60–80 MB compressed single file |
-| CLI, self-contained | Same flags for `src/WhereWasI.Cli`, for `win-x64`, `win-arm64`, `linux-x64` and `osx-arm64` | 30–40 MB each |
-| Framework-dependent (optional) | `--self-contained false` single file; needs the .NET 11 (Desktop) Runtime installed | 1–3 MB |
+### What is built
 
-Notes:
+- **`eng/publish-portable.ps1`** publishes both front ends self-contained and single-file for
+  `win-x64` (or `win-arm64`) into one folder. It adds the README and a `portable` marker, then zips the
+  folder and writes a SHA-256 file. It works in Windows PowerShell 5.1 and PowerShell 7.
+- **Zip contents (about 93 MB):**
+  - `WhereWasI.Desktop.exe` (61 MB) and `wherewasi.exe` (40 MB);
+  - seven WPF native DLLs next to the desktop exe;
+  - `README.md` and the `portable` marker.
+- **The desktop exe was renamed** from `WhereWasI.exe` to `WhereWasI.Desktop.exe`. Windows file names
+  ignore case, so `WhereWasI.exe` and `wherewasi.exe` cannot share a folder. The CLI keeps
+  `wherewasi`, the documented command name.
+- **Why the DLLs sit next to the exe:** WPF's mixed-mode `DirectWriteForwarder.dll` cannot be loaded
+  from inside a single-file bundle (the app crashed at startup), so the desktop project publishes it
+  next to the exe, together with WPF's native libraries.
+  - The alternative, `IncludeAllContentForSelfExtract`, gives one file but unpacks about 140 MB into
+    `%TEMP%` and takes 5.5 s on the first start.
+  - With the DLLs next to the exe, the window opens in about 1.1 s every time and nothing is written
+    elsewhere.
+- **Portable settings** (`SettingsLocation` in Infrastructure, shared by both front ends):
+  - A `portable` file or an existing `settings.json` next to the executable keeps the settings there;
+    otherwise they go to `%APPDATA%\WhereWasI\settings.json`.
+  - `wherewasi config show` prints the file in use.
+  - There is no fallback for a read-only folder: saving then fails with the usual error.
+- **Version:** `-Version` stamps both executables. `wherewasi --version` shows it with the commit
+  hash, and Explorer's file properties show it for the desktop exe. The desktop window does not show
+  it yet.
+- **`release.yml`:**
+  - A pushed `v*` tag builds the zip and creates a GitHub Release with the zip and its checksum.
+    Versions with a suffix (`0.2.0-beta.1`) are marked as pre-releases.
+  - A manual run (`workflow_dispatch`) only uploads the zip as a workflow artifact.
 
-- **No trimming for the desktop app:** WPF does not support trimming, so it stays untrimmed.
-  ReadyToRun (`-p:PublishReadyToRun=true`) improves startup at the cost of size; measure before
-  deciding.
-- **Smaller CLI later:** trimming or Native AOT for the CLI would need source-generated JSON
-  (`JsonSerializerContext`), because the DTOs are serialized by reflection today, and a check that
-  Spectre.Console and System.CommandLine are trim-safe. This is worth doing later for a small, fast
-  `wherewasi`.
-- **One zip for Windows:** `WhereWasI.exe` and `wherewasi.exe` side by side, plus the README and a
-  license.
+### Not done yet
 
-### Portable settings
-
-- **Today:** settings live in `%APPDATA%\WhereWasI\settings.json`. Both front ends already pass a
-  settings path into `AddInfrastructure`, so the change sits only in the composition roots.
-- **Rule:** if a `settings.json`, or an empty `portable` marker file, exists next to the executable,
-  use it; otherwise use `%APPDATA%`. Desktop and CLI share the rule (a small helper in
-  Infrastructure), so both executables in the zip use the same file.
-- **Read-only folders:** if the executable's folder is not writable (e.g. under Program Files), fall
-  back to `%APPDATA%` and say so in `config show` and the settings page.
-
-### Versioning and releases
-
-- **Version from the git tag:** set the version when publishing (`-p:Version=1.2.3` in the workflow),
-  or use a tool such as MinVer. Show it in the window title or about text and in `wherewasi --version`.
-- **Release workflow `release.yml`:**
-  - trigger: on a `v*` tag;
-  - publish the matrix of runtimes;
-  - zip each and add SHA-256 checksums;
-  - create a GitHub Release with the zips attached.
-- **Code signing:** unsigned executables trigger SmartScreen warnings. Options, if it matters:
-  Azure Trusted Signing (low cost), or accept the warning for personal use.
-- **Later:** `winget` manifest and a Scoop bucket, once releases are regular.
-
-**Done when:**
-- Pushing a tag produces a GitHub Release with a Windows zip that runs on a clean machine without
-  .NET.
-- A `portable` file next to the executables keeps the settings in that folder.
+- **CLI for Linux and macOS:** the CLI targets plain `net11.0`, but it has not been tested off
+  Windows. See the decisions below.
+- **Release matrix:** only `win-x64` is built; `win-arm64` would be one more entry.
+- **No trimming for the desktop app:** WPF does not support trimming.
+- **Smaller CLI:** trimming or Native AOT would need source-generated JSON (`JsonSerializerContext`)
+  and a check that Spectre.Console and System.CommandLine are trim-safe.
+- **ReadyToRun:** not measured; startup is already about 1 s.
+- **Code signing:** unsigned executables trigger SmartScreen warnings. Azure Trusted Signing is a
+  low-cost option if it matters.
+- **A license file** for the zip; the repository has none.
+- **Later:** a `winget` manifest and a Scoop bucket, once releases are regular.
 
 ## Decisions to make
 
 | Question | Options | Suggestion |
 |---|---|---|
 | Should the CLI be cross-platform? | Windows only / also Linux and macOS | Also Linux and macOS: it costs one CI job, and the skill can then run anywhere. |
-| Self-contained or framework-dependent? | Self-contained (large, no prerequisites) / framework-dependent (small, needs the runtime) | Self-contained for the release; framework-dependent optional. |
+| Self-contained or framework-dependent? | Self-contained (large, no prerequisites) / framework-dependent (small, needs the runtime) | Decided: self-contained for the release. |
 | Sign the executables? | Not now / Azure Trusted Signing | Not now. |
 | Where should the skill live? | In this repository / a separate plugin repository | In this repository first; package it as a plugin once it is stable. |
 | MCP server? | In Phase 5 / later / never | Later, only if the skill falls short. |

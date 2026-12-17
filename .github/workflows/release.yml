@@ -1,0 +1,73 @@
+# Builds the portable zip. A pushed v* tag (e.g. v0.1.0) also publishes it as a GitHub Release;
+# a manual run only uploads the zip as a workflow artifact.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to stamp into the executables (e.g. 0.1.0-test)
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  portable:
+    name: Portable zip
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME -replace '^v', '' }
+          elseif ($env:INPUT_VERSION) { $version = $env:INPUT_VERSION }
+          else { $version = "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./eng/publish-portable.ps1 -Version $env:VERSION -Runtime win-x64
+
+      - name: Upload zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: WhereWasI-${{ steps.version.outputs.version }}-win-x64
+          path: |
+            artifacts/portable/*.zip
+            artifacts/portable/*.sha256
+
+      - name: Create GitHub Release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $files = (Get-ChildItem artifacts/portable/*.zip, artifacts/portable/*.sha256).FullName
+          # A version with a suffix (0.2.0-beta.1) is marked as a pre-release.
+          $options = @('--title', "Where was I? $env:VERSION", '--generate-notes', '--verify-tag')
+          if ($env:VERSION.Contains('-')) { $options += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME @files @options
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -6,6 +6,7 @@ using WhereWasI.Application.Insights;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
 using WhereWasI.Infrastructure;
+using WhereWasI.Infrastructure.Settings;
 
 namespace WhereWasI.Cli.Scanning;
 
@@ -20,8 +21,9 @@ internal static class ScanRunner
     /// command finishes.
     /// </summary>
     /// <param name="settingsPath">
-    /// Value of <c>--settings</c>, resolved against the current directory; <see langword="null"/> uses the default
-    /// <c>%APPDATA%\WhereWasI\settings.json</c>.
+    /// Value of <c>--settings</c>, resolved against the current directory; <see langword="null"/> uses
+    /// <see cref="SettingsLocation.DefaultFilePath"/> (next to the executable for a portable copy, otherwise
+    /// <c>%APPDATA%\WhereWasI\settings.json</c>).
     /// </param>
     public static ServiceProvider BuildServices(string? settingsPath) =>
         new ServiceCollection()
