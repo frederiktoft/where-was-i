@@ -37,6 +37,11 @@ public sealed class LaunchCommandResolver(Func<string, string?> getEnvironmentVa
     /// optionally in quotes; null or blank means Visual Studio Code (<c>code</c>).
     /// </param>
     /// <exception cref="FolderLaunchException">The program was not found or cannot be started safely.</exception>
+    /// <remarks>
+    /// A batch file runs in its own folder, not in <paramref name="folder"/>: cmd.exe looks for the commands a batch
+    /// file runs in the current folder before the PATH, so starting it inside a repository would let the repository
+    /// plant programs (e.g. a <c>node.exe</c> that an npm-style shim calls).
+    /// </remarks>
     public LaunchCommand Editor(string folder, string? editorCommand)
     {
         var automatic = string.IsNullOrWhiteSpace(editorCommand);
@@ -55,7 +60,10 @@ public sealed class LaunchCommandResolver(Func<string, string?> getEnvironmentVa
         {
             return VisualStudioCodeExecutable(program) is { } codeExe
                 ? new LaunchCommand(codeExe, QuoteArgument(folder), folder)
-                : new LaunchCommand(Path.Combine(WindowsFolder(), "System32", "cmd.exe"), $"/d /v:off /s /c \"{QuoteForCmd(program)} {QuoteForCmd(folder)}\"", folder);
+                : new LaunchCommand(
+                    Path.Combine(WindowsFolder(), "System32", "cmd.exe"),
+                    $"/d /v:off /s /c \"{QuoteForCmd(program)} {QuoteForCmd(folder)}\"",
+                    Path.GetDirectoryName(program) ?? folder);
         }
 
         throw new FolderLaunchException($"The editor '{program}' cannot be started directly. Use an .exe, .cmd or .bat file as the editor command.");
@@ -67,11 +75,15 @@ public sealed class LaunchCommandResolver(Func<string, string?> getEnvironmentVa
     /// </summary>
     /// <param name="folder">Full path of the folder to start in.</param>
     /// <exception cref="FolderLaunchException">None of these terminals is on the PATH.</exception>
+    /// <remarks>
+    /// Windows Terminal splits its command line at <c>;</c> (a new tab or pane per part), even inside quotes, so
+    /// semicolons in the folder are escaped as <c>\;</c>.
+    /// </remarks>
     public LaunchCommand Terminal(string folder)
     {
         if (FindProgram("wt") is { } windowsTerminal)
         {
-            return new LaunchCommand(windowsTerminal, $"-d {QuoteArgument(folder)}", folder);
+            return new LaunchCommand(windowsTerminal, $"-d {QuoteArgument(folder.Replace(";", "\\;", StringComparison.Ordinal))}", folder);
         }
 
         var powerShell = FindProgram("pwsh") ?? FindProgram("powershell")

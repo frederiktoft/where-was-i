@@ -216,5 +216,4 @@ public static class MarkdownExporter
     /// <param name="text">The raw text.</param>
     /// <returns>The text on one line.</returns>
     private static string SingleLine(string text) => text.ReplaceLineEndings(" ");
-
 }

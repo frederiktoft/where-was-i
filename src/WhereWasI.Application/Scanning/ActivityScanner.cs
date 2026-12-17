@@ -70,7 +70,10 @@ internal sealed class ActivityScanner(
     /// <param name="scannedAt">The scan time, stored on the snapshot.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
     /// <returns>The snapshot, or a failed snapshot carrying the error message.</returns>
-    /// <remarks>Unpushed commits are only read when the repository has remotes: without one, every commit would count.</remarks>
+    /// <remarks>
+    /// Unpushed commits are only read when the repository has remotes: without one, every commit would count. The
+    /// reflog is optional: if it cannot be read, the snapshot has no reflog entries instead of failing as a whole.
+    /// </remarks>
     private async Task<RepositorySnapshot> ScanRepositoryAsync(
         RepositoryInfo repository, DateRange range, DateTimeOffset scannedAt, CancellationToken cancellationToken)
     {
@@ -83,13 +86,30 @@ internal sealed class ActivityScanner(
                 ? await historyReader.GetUnpushedCommitsAsync(repository, cancellationToken)
                 : [];
             var stashes = await historyReader.GetStashesAsync(repository, cancellationToken);
-            var reflog = await reflogReader.GetReflogAsync(repository, range, cancellationToken);
+            var reflog = await ReadReflogAsync(repository, range, cancellationToken);
 
             return new RepositorySnapshot(repository, workingTree, refs, commits, unpushed, stashes, scannedAt) { Reflog = reflog };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return RepositorySnapshot.Failed(repository, scannedAt, ex.Message);
+        }
+    }
+
+    /// <summary>Reads a repository's reflog for a period, or nothing when it cannot be read.</summary>
+    /// <param name="repository">The repository.</param>
+    /// <param name="range">The period.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The entries; empty when reading or parsing the reflog fails.</returns>
+    private async Task<IReadOnlyList<ReflogEntry>> ReadReflogAsync(RepositoryInfo repository, DateRange range, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await reflogReader.GetReflogAsync(repository, range, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return [];
         }
     }
 }

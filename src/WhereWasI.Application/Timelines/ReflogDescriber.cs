@@ -88,6 +88,32 @@ public static partial class ReflogDescriber
         }
     }
 
+    /// <summary>
+    /// The branch a reflog entry moves to or merges and the commit subject it quotes, as far as its message says:
+    /// the target of a checkout, reset or rebase, the merged branch, and the subject of an amend, cherry-pick or
+    /// merge commit. A branch switched away from is not returned, nor are commit hashes.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The branch and subject; either is null when the message names none.</returns>
+    public static (string? Branch, string? Subject) Mentions(ReflogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        static string? Group(Match match, string name) =>
+            match.Success && match.Groups[name].Value.Trim() is { Length: > 0 } value && !HashRegex().IsMatch(value) ? value : null;
+
+        return entry.Action switch
+        {
+            ReflogAction.Checkout => (Group(CheckoutRegex().Match(entry.Message), "to"), null),
+            ReflogAction.Reset => (Group(ResetRegex().Match(entry.Message), "to"), null),
+            ReflogAction.Rebase => (Group(BranchRefRegex().Match(entry.Message), "branch"), null),
+            ReflogAction.Amend => (null, Group(AmendRegex().Match(entry.Message), "subject")),
+            ReflogAction.CherryPick => (null, Group(CherryPickRegex().Match(entry.Message), "subject")),
+            ReflogAction.Merge => (Group(MergeRegex().Match(entry.Message), "branch"), Group(MergeCommitRegex().Match(entry.Message), "subject")),
+            _ => (null, null),
+        };
+    }
+
     /// <summary>Replaces line breaks with spaces, so a message always fits on one line.</summary>
     /// <param name="text">The raw text.</param>
     /// <returns>The text on one line.</returns>

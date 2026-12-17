@@ -57,7 +57,7 @@ public sealed class LaunchCommandResolverTests
 
         Assert.Equal(@"C:\Windows\System32\cmd.exe", command.FileName);
         Assert.Equal("/d /v:off /s /c \"\"C:\\tools\\bin\\code.CMD\" \"C:\\src\\my repo\"\"", command.Arguments);
-        Assert.Equal(Folder, command.WorkingDirectory);
+        Assert.Equal(@"C:\tools\bin", command.WorkingDirectory);
     }
 
     [Fact]
@@ -152,6 +152,17 @@ public sealed class LaunchCommandResolverTests
         var command = Resolver().Terminal(Folder);
 
         Assert.Equal(new LaunchCommand($@"{windowsApps}\wt.EXE", "-d \"C:\\src\\my repo\"", Folder), command);
+    }
+
+    [Fact]
+    public void Terminal_escapes_semicolons_so_Windows_Terminal_does_not_split_the_folder()
+    {
+        Given([@"C:\Windows"], @"C:\Windows\wt.exe");
+
+        var command = Resolver().Terminal(@"C:\src\a; cmd");
+
+        Assert.Equal("-d \"C:\\src\\a\\; cmd\"", command.Arguments);
+        Assert.Equal(@"C:\src\a; cmd", command.WorkingDirectory);
     }
 
     [Fact]

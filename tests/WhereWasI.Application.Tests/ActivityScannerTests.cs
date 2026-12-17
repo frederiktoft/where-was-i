@@ -39,6 +39,19 @@ public sealed class ActivityScannerTests
     }
 
     [Fact]
+    public async Task A_failing_reflog_leaves_the_rest_of_the_snapshot_intact()
+    {
+        _git.Repositories = [Repo("odd-reflog")];
+        _git.ReflogFails = true;
+
+        var snapshot = (await CreateScanner().ScanAsync(Request(), null, CancellationToken.None)).Snapshots.Single();
+
+        Assert.Null(snapshot.Error);
+        Assert.Empty(snapshot.Reflog);
+        Assert.Single(snapshot.Commits);
+    }
+
+    [Fact]
     public async Task Skips_unpushed_lookup_when_repository_has_no_remotes()
     {
         _git.Repositories = [Repo("local")];
@@ -130,6 +143,8 @@ public sealed class ActivityScannerTests
 
         public DateRange? LastReflogRange { get; private set; }
 
+        public bool ReflogFails { get; set; }
+
         public int UnpushedCalls => _unpushedCalls;
 
         public Task<IReadOnlyList<RepositoryInfo>> DiscoverAsync(IReadOnlyList<string> rootFolders, DiscoveryOptions options, CancellationToken cancellationToken) =>
@@ -158,7 +173,7 @@ public sealed class ActivityScannerTests
         public Task<IReadOnlyList<ReflogEntry>> GetReflogAsync(RepositoryInfo repository, DateRange range, CancellationToken cancellationToken)
         {
             LastReflogRange = range;
-            return Task.FromResult(ReflogEntries);
+            return ReflogFails ? throw new FormatException("Unexpected git reflog record") : Task.FromResult(ReflogEntries);
         }
 
         public Task<IReadOnlyList<string>> GetConfiguredEmailsAsync(IReadOnlyList<RepositoryInfo> repositories, CancellationToken cancellationToken) =>

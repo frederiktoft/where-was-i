@@ -20,8 +20,13 @@ namespace WhereWasI.Application.Insights;
 /// </para>
 /// <para>
 /// The default pattern skips IDs whose prefix is in <see cref="NonTicketPrefixes"/> (<c>UTF-8</c>, <c>SHA-256</c>,
-/// <c>ISO-8601</c>, <c>release-2</c> and the like). A custom pattern is used without that list, since it is under
-/// the user's control.
+/// <c>ISO-8601</c>, <c>release-2</c> and the like), numbers that continue as a version (<c>Json-13.0.3</c>), and
+/// branches made by dependency bots (<see cref="BotBranchPrefixes"/>). A custom pattern is used without these
+/// rules, since it is under the user's control.
+/// </para>
+/// <para>
+/// Every match is limited to <see cref="MatchTimeout"/>, so a custom pattern with catastrophic backtracking cannot
+/// hang the caller; a text whose match times out yields no IDs.
 /// </para>
 /// <para>Immutable and thread-safe.</para>
 /// </remarks>
@@ -29,9 +34,19 @@ public sealed partial class TicketExtractor
 {
     /// <summary>
     /// The built-in pattern: a prefix of 2 to 10 letters and digits starting with a letter, a hyphen and a number,
-    /// not directly preceded or followed by a letter or digit (so <c>_</c>, <c>/</c> and <c>-</c> separate IDs).
+    /// not directly preceded or followed by a letter or digit (so <c>_</c>, <c>/</c> and <c>-</c> separate IDs), and
+    /// not followed by <c>.</c> and a digit, which makes it a version number (<c>node-18.2</c>).
     /// </summary>
-    public const string DefaultPattern = @"(?<![A-Za-z0-9])[A-Z][A-Z0-9]{1,9}-[0-9]+(?![A-Za-z0-9])";
+    public const string DefaultPattern = @"(?<![A-Za-z0-9])[A-Z][A-Z0-9]{1,9}-[0-9]+(?![A-Za-z0-9]|\.[0-9])";
+
+    /// <summary>
+    /// Branch-name prefixes of dependency update bots (Dependabot, Renovate). Their branch names carry package names
+    /// and versions (<c>renovate/node-18.x</c>), never tickets, so the default pattern ignores these branches.
+    /// </summary>
+    public static readonly IReadOnlyList<string> BotBranchPrefixes = ["dependabot/", "renovate/"];
+
+    /// <summary>The longest one pattern match may take before the text is treated as having no IDs.</summary>
+    public static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     /// Prefixes that the default pattern does not treat as tickets: standards, encodings, algorithms and versions
@@ -92,8 +107,8 @@ public sealed partial class TicketExtractor
         try
         {
             return new TicketExtractor(
-                new Regex(customPattern, RegexOptions.CultureInvariant),
-                new Regex(customPattern, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase),
+                new Regex(customPattern, RegexOptions.CultureInvariant, MatchTimeout),
+                new Regex(customPattern, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, MatchTimeout),
                 skipNonTicketPrefixes: false);
         }
         catch (ArgumentException ex)
@@ -103,9 +118,15 @@ public sealed partial class TicketExtractor
     }
 
     /// <summary>Finds the ticket IDs in a branch name, ignoring case.</summary>
-    /// <param name="branch">A branch name such as <c>feature/abc-123-login</c>; null finds nothing.</param>
+    /// <param name="branch">
+    /// A branch name such as <c>feature/abc-123-login</c>; null finds nothing, and so does a bot branch
+    /// (<see cref="BotBranchPrefixes"/>) with the default pattern.
+    /// </param>
     /// <returns>Distinct upper-case IDs in order of appearance; empty when there are none.</returns>
-    public IReadOnlyList<string> FindInBranch(string? branch) => Find(_branchPattern, branch);
+    public IReadOnlyList<string> FindInBranch(string? branch) =>
+        _skipNonTicketPrefixes && branch is not null && BotBranchPrefixes.Any(p => branch.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+            ? []
+            : Find(_branchPattern, branch);
 
     /// <summary>Finds the ticket IDs in a commit subject or a stash or reflog message, respecting case.</summary>
     /// <param name="message">The message; null finds nothing.</param>
@@ -115,7 +136,10 @@ public sealed partial class TicketExtractor
     /// <summary>Runs a pattern over a text and normalizes the matches.</summary>
     /// <param name="pattern">The pattern to apply.</param>
     /// <param name="text">The text to search; null finds nothing.</param>
-    /// <returns>Distinct upper-case IDs in order of appearance, without empty matches and skipped prefixes.</returns>
+    /// <returns>
+    /// Distinct upper-case IDs in order of appearance, without empty matches and skipped prefixes; empty when the
+    /// match exceeds <see cref="MatchTimeout"/>.
+    /// </returns>
     private List<string> Find(Regex pattern, string? text)
     {
         if (string.IsNullOrEmpty(text))
@@ -123,11 +147,18 @@ public sealed partial class TicketExtractor
             return [];
         }
 
-        return pattern.Matches(text)
-            .Select(m => m.Value.ToUpperInvariant())
-            .Where(id => id.Length > 0 && !(_skipNonTicketPrefixes && NonTicketPrefixes.Contains(id[..id.IndexOf('-', StringComparison.Ordinal)])))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        try
+        {
+            return pattern.Matches(text)
+                .Select(m => m.Value.ToUpperInvariant())
+                .Where(id => id.Length > 0 && !(_skipNonTicketPrefixes && NonTicketPrefixes.Contains(id[..id.IndexOf('-', StringComparison.Ordinal)])))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return [];
+        }
     }
 
     /// <summary><see cref="DefaultPattern"/> for messages: upper-case prefixes only.</summary>

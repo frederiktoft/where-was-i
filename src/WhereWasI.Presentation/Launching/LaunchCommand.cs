@@ -9,5 +9,8 @@ namespace WhereWasI.Presentation.Launching;
 /// The complete, already quoted argument string, passed to the program verbatim. Quoting depends on the
 /// program (C runtime rules for most programs, cmd.exe rules for batch files), which is why it is not a list.
 /// </param>
-/// <param name="WorkingDirectory">The folder the program starts in: the folder being opened.</param>
+/// <param name="WorkingDirectory">
+/// The folder the program starts in: normally the folder being opened; the batch file's own folder when a batch
+/// file runs through cmd.exe.
+/// </param>
 public sealed record LaunchCommand(string FileName, string Arguments, string WorkingDirectory);

@@ -58,6 +58,10 @@ public sealed class TicketTests
     [InlineData("hotfix-1", new string[0])]
     [InlineData("phase-4", new string[0])]
     [InlineData("feature/login-2fa", new string[0])]
+    [InlineData("feature/node-18.2-upgrade", new string[0])]
+    [InlineData("feature/abc-12.", new[] { "ABC-12" })]
+    [InlineData("dependabot/nuget/Newtonsoft.Json-13", new string[0])]
+    [InlineData("renovate/node-18.x", new string[0])]
     [InlineData(null, new string[0])]
     public void Branches_are_matched_ignoring_case_and_normalized_to_upper_case(string? branch, string[] expected)
     {
@@ -83,6 +87,20 @@ public sealed class TicketTests
         Assert.Equal(["UTF-8"], keys.FindInMessage("Convert to UTF-8"));
         Assert.Empty(keys.FindInMessage("convert to utf-8"));
         Assert.Equal(["ABC-1"], keys.FindInBranch("feature/abc-1"));
+    }
+
+    [Fact]
+    public void Custom_pattern_is_used_on_bot_branches()
+    {
+        Assert.Equal(["NODE-18"], TicketExtractor.Create(@"[A-Z]+-\d+").FindInBranch("renovate/node-18.x"));
+    }
+
+    [Fact]
+    public void Custom_pattern_that_times_out_finds_nothing_instead_of_hanging()
+    {
+        var catastrophic = TicketExtractor.Create("(a+)+$");
+
+        Assert.Empty(catastrophic.FindInMessage(new string('a', 40) + "!"));
     }
 
     [Fact]
@@ -144,6 +162,25 @@ public sealed class TicketTests
         Assert.All(report.Tickets, t => Assert.Single(t.Events));
         Assert.Equal(["b"], report.Tickets[0].Repositories.Select(r => r.Name));
         Assert.Equal(1, report.EventsWithoutTicket);
+    }
+
+    [Fact]
+    public void Reflog_entries_count_for_the_branch_moved_to_and_the_quoted_subject_only()
+    {
+        var a = Repo("a");
+        ReflogEvent At(int minute, ReflogAction action, string message) =>
+            new(a, new ReflogEntry("abc", Nine.AddMinutes(minute), action, message));
+        var timeline = TimelineOf(
+            At(0, ReflogAction.Checkout, "checkout: moving from feature/abc-1 to main"),
+            At(1, ReflogAction.Amend, "commit (amend): bump top-10 list"),
+            At(2, ReflogAction.CherryPick, "cherry-pick: ABC-2 fix"),
+            At(3, ReflogAction.Merge, "merge feature/abc-3: Fast-forward"),
+            At(4, ReflogAction.Rebase, "rebase (finish): returning to refs/heads/feature/abc-4"));
+
+        var report = TicketGrouper.Group(timeline, Scan(Snapshot(a)), TicketExtractor.Default);
+
+        Assert.Equal(["ABC-4", "ABC-3", "ABC-2"], report.Tickets.Select(t => t.Id));
+        Assert.Equal(2, report.EventsWithoutTicket);
     }
 
     [Fact]

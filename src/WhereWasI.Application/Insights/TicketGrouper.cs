@@ -1,4 +1,5 @@
 using WhereWasI.Application.Scanning;
+using WhereWasI.Application.Timelines;
 using WhereWasI.Domain;
 
 namespace WhereWasI.Application.Insights;
@@ -29,9 +30,10 @@ public sealed record TicketReport(IReadOnlyList<TicketActivity> Tickets, int Eve
 /// </para>
 /// <para>
 /// Where IDs are looked for: commits in their subject and branch; stashes in their message and branch; reflog
-/// entries in their message; uncommitted changes in the repository's current branch, taken from the scan because
-/// the event itself has no branch. Reflog messages are searched like branch names, ignoring case, because they
-/// mostly name branches (<c>checkout: moving from main to feature/abc-123</c>).
+/// entries in the branch they move to or merge (ignoring case, like branch names) and the commit subject they
+/// quote (respecting case, like messages), as <see cref="ReflogDescriber.Mentions"/> reads them, so switching away
+/// from a ticket branch does not count for that ticket; uncommitted changes in the repository's current branch,
+/// taken from the scan because the event itself has no branch.
 /// </para>
 /// <para>An event that mentions several tickets appears in each of their groups.</para>
 /// </remarks>
@@ -95,12 +97,22 @@ public static class TicketGrouper
         {
             CommitEvent c => extractor.FindInMessage(c.Commit.Subject).Concat(extractor.FindInBranch(c.Commit.Branch)),
             StashEvent s => extractor.FindInMessage(s.Stash.Message).Concat(extractor.FindInBranch(s.Stash.Branch)),
-            ReflogEvent r => extractor.FindInBranch(r.Entry.Message),
+            ReflogEvent r => ReflogTickets(r.Entry, extractor),
             WorkingChangeEvent w => extractor.FindInBranch(currentBranches.GetValueOrDefault(w.Repository)),
             _ => [],
         };
 
         return ids.ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>The ticket IDs in the branch a reflog entry moves to or merges and in the subject it quotes.</summary>
+    /// <param name="entry">The reflog entry.</param>
+    /// <param name="extractor">Finds the IDs.</param>
+    /// <returns>The IDs, possibly repeated.</returns>
+    private static IEnumerable<string> ReflogTickets(ReflogEntry entry, TicketExtractor extractor)
+    {
+        var (branch, subject) = ReflogDescriber.Mentions(entry);
+        return extractor.FindInBranch(branch).Concat(extractor.FindInMessage(subject));
     }
 
     /// <summary>Builds the group for one ticket.</summary>

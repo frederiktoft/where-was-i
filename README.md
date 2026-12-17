@@ -45,7 +45,7 @@ dotnet test WhereWasI.slnx
 All commands accept `--settings <path>`. `--format json` writes only JSON to stdout, and
 `--format markdown` gives a summary ready to paste into a standup.
 
-If the built-in ticket pattern picks up things that are not tickets (version numbers in branch names,
+If the built-in ticket pattern picks up things that are not tickets (a branch named `umbraco-13`,
 for example), set your own: `wherewasi config set-ticket-pattern "(ABC|XYZ)-\d+"`.
 
 Settings are stored in `%APPDATA%\WhereWasI\settings.json` (root folders, extra e-mail addresses that
@@ -94,5 +94,7 @@ Design decisions:
   session, and each session counts 15 extra minutes before its first event. Only your own activity
   counts; files with approximate times do not.
 - **Ticket IDs** are found in branch names (ignoring case) and commit messages (upper case only, so
-  prose like `covid-19` does not match). Common non-tickets such as `UTF-8` and `SHA-256` are ignored.
+  prose like `covid-19` does not match). Common non-tickets such as `UTF-8` and `SHA-256`, version
+  numbers (`node-18.2`) and Dependabot or Renovate branches are ignored. Branch switches count for
+  the branch switched to, not the one left.
   A custom regular expression can replace the built-in pattern.
