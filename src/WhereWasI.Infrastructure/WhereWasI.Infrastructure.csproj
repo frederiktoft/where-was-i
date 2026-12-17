@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Used by the trimmed portable CLI; enables the trim analyzers so incompatible code fails the build. -->
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\WhereWasI.Application\WhereWasI.Application.csproj" />
   </ItemGroup>

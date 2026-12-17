@@ -142,8 +142,8 @@ GitHub yet.
 - **`eng/publish-portable.ps1`** publishes both front ends self-contained and single-file for
   `win-x64` (or `win-arm64`) into one folder. It adds the README and a `portable` marker, then zips the
   folder and writes a SHA-256 file. It works in Windows PowerShell 5.1 and PowerShell 7.
-- **Zip contents (about 93 MB):**
-  - `WhereWasI.Desktop.exe` (61 MB) and `wherewasi.exe` (40 MB);
+- **Zip contents (about 63 MB):**
+  - `WhereWasI.Desktop.exe` (58 MB) and `wherewasi.exe` (12 MB);
   - seven WPF native DLLs next to the desktop exe;
   - `README.md` and the `portable` marker.
 - **The desktop exe was renamed** from `WhereWasI.exe` to `WhereWasI.Desktop.exe`. Windows file names
@@ -156,6 +156,20 @@ GitHub yet.
     `%TEMP%` and takes 5.5 s on the first start.
   - With the DLLs next to the exe, the window opens in about 1.1 s every time and nothing is written
     elsewhere.
+- **Size reductions** (the zip was 93 MB before them):
+  - **English-only resources:** .NET's own messages in 13 other languages are left out
+    (`SatelliteResourceLanguages=en`). This saves about 3 MB.
+  - **Trimmed CLI:** unused .NET code is removed from `wherewasi.exe`, taking it from 39 MB to 12 MB.
+    This needed source-generated JSON for the CLI's output (`JsonOutput.CliJsonContext`) and for the
+    settings file (`SettingsJsonContext`), because trimming removes what reflection-based JSON needs.
+  - **Guarding the trim:** the Domain, Application and Infrastructure projects are marked
+    `IsTrimmable` and the CLI has `EnableTrimAnalyzer`, so trim-incompatible code fails the normal build
+    and CI.
+  - **Tests:** the JSON output is checked against reflection-based serialization for every document
+    type. The trimmed exe gave the same output as the untrimmed build for every command and format,
+    and for a sequence of config edits.
+  - **The desktop app stays untrimmed:** WPF does not support trimming, and almost all of its 58 MB is
+    .NET and WPF.
 - **Portable settings** (`SettingsLocation` in Infrastructure, shared by both front ends):
   - A `portable` file or an existing `settings.json` next to the executable keeps the settings there;
     otherwise they go to `%APPDATA%\WhereWasI\settings.json`.
@@ -174,9 +188,8 @@ GitHub yet.
 - **CLI for Linux and macOS:** the CLI targets plain `net11.0`, but it has not been tested off
   Windows. See the decisions below.
 - **Release matrix:** only `win-x64` is built; `win-arm64` would be one more entry.
-- **No trimming for the desktop app:** WPF does not support trimming.
-- **Smaller CLI:** trimming or Native AOT would need source-generated JSON (`JsonSerializerContext`)
-  and a check that Spectre.Console and System.CommandLine are trim-safe.
+- **Native AOT for the CLI:** now within reach, since the JSON is source-generated and the libraries
+  raise no trim warnings. It would mainly make the CLI start faster; the size would be similar.
 - **ReadyToRun:** not measured; startup is already about 1 s.
 - **Code signing:** unsigned executables trigger SmartScreen warnings. Azure Trusted Signing is a
   low-cost option if it matters.

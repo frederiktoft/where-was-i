@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>wherewasi</AssemblyName>
+    <!-- The portable build trims the CLI; the analyzers make trim-incompatible code fail the normal build. -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WhereWasI.Cli.Tests" />

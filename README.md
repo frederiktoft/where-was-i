@@ -38,8 +38,10 @@ dotnet test WhereWasI.slnx
 ./eng/publish-portable.ps1 -Version 0.1.0
 ```
 
-This builds `artifacts/portable/WhereWasI-0.1.0-win-x64.zip`. Unzip it anywhere and run
-`WhereWasI.Desktop.exe` or `wherewasi.exe`; no .NET installation is needed. Because the zip contains a
+This builds `artifacts/portable/WhereWasI-0.1.0-win-x64.zip` (about 63 MB). Unzip it anywhere and run
+`WhereWasI.Desktop.exe` or `wherewasi.exe`; no .NET installation is needed. The CLI is trimmed, so
+JSON uses source-generated metadata: a new output document type (named `…Document`, in
+`WhereWasI.Cli.Output`) must be added to `JsonOutput.CliJsonContext`; a test fails when one is missing. Because the zip contains a
 `portable` file, settings are kept in `settings.json` next to the executables. Without that file they
 go to `%APPDATA%\WhereWasI\settings.json`. Pushing a `v*` tag (e.g. `v0.1.0`) makes
 `.github/workflows/release.yml` publish the zip as a GitHub Release.

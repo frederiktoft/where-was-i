@@ -8,6 +8,9 @@
     marker file that keeps the settings next to the executables, then zips the folder and writes its SHA-256.
     Used by the release workflow and for local builds.
 
+    Only English resources are included (the app is English; .NET's own messages in 13 other languages are left
+    out), and the CLI is trimmed.
+
     WPF's native libraries and its mixed-mode DirectWriteForwarder.dll are published next to the desktop exe rather
     than inside it: they cannot be loaded from the bundle, and extracting them at startup would write about 140 MB
     to %TEMP% and slow the first start to several seconds.
@@ -44,7 +47,15 @@ if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 if (Test-Path $zip) { Remove-Item $zip -Force }
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
-foreach ($project in 'src/WhereWasI.Desktop', 'src/WhereWasI.Cli') {
+# The CLI is trimmed (unused .NET code removed), which shrinks it from about 39 MB to 12 MB. The desktop app is not:
+# WPF does not support trimming, because XAML and data binding use code that the trimmer cannot see being used.
+$projects = [ordered]@{
+    'src/WhereWasI.Desktop' = @()
+    'src/WhereWasI.Cli'     = @('-p:PublishTrimmed=true')
+}
+
+foreach ($project in $projects.Keys) {
+    $extra = $projects[$project]
     dotnet publish (Join-Path $repository $project) `
         --configuration Release `
         --runtime $Runtime `
@@ -55,7 +66,9 @@ foreach ($project in 'src/WhereWasI.Desktop', 'src/WhereWasI.Cli') {
         -p:DebugType=none `
         -p:PublishDocumentationFile=false `
         -p:PublishReferencesDocumentationFiles=false `
-        -p:Version=$Version
+        -p:SatelliteResourceLanguages=en `
+        -p:Version=$Version `
+        @extra
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish $project failed with exit code $LASTEXITCODE." }
 }
 

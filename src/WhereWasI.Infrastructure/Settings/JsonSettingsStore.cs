@@ -13,11 +13,6 @@ namespace WhereWasI.Infrastructure.Settings;
 /// <param name="filePath">The settings file; it and its folder are created on the first save.</param>
 internal sealed class JsonSettingsStore(string filePath) : ISettingsStore
 {
-    /// <summary>
-    /// Web defaults (camelCase names, case-insensitive reading) with indentation, so the file is easy to edit by hand.
-    /// </summary>
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-
     /// <summary>Reads the settings file.</summary>
     /// <param name="cancellationToken">Cancels reading.</param>
     /// <returns>
@@ -35,7 +30,7 @@ internal sealed class JsonSettingsStore(string filePath) : ISettingsStore
         await using var stream = File.OpenRead(filePath);
         try
         {
-            var settings = await JsonSerializer.DeserializeAsync<AppSettings>(stream, SerializerOptions, cancellationToken);
+            var settings = await JsonSerializer.DeserializeAsync(stream, SettingsJsonContext.Default.AppSettings, cancellationToken);
             return settings is null ? new AppSettings() : WithoutNullLists(settings);
         }
         catch (JsonException ex)
@@ -76,7 +71,7 @@ internal sealed class JsonSettingsStore(string filePath) : ISettingsStore
         {
             await using (var stream = File.Create(tempPath))
             {
-                await JsonSerializer.SerializeAsync(stream, settings, SerializerOptions, cancellationToken);
+                await JsonSerializer.SerializeAsync(stream, settings, SettingsJsonContext.Default.AppSettings, cancellationToken);
             }
 
             File.Move(tempPath, filePath, overwrite: true);
