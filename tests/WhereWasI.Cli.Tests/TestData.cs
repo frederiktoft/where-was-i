@@ -73,6 +73,10 @@ internal static class TestData
     /// Runs <paramref name="render"/> against a console without colors or ANSI codes, 1000 columns wide like
     /// redirected output, and returns what it wrote.
     /// </summary>
+    /// <remarks>
+    /// Spectre.Console's default enrichers detect CI environments and turn ANSI codes back on (on GitHub Actions,
+    /// for example), so they are disabled to get the same plain output everywhere.
+    /// </remarks>
     public static string Render(Action<IAnsiConsole> render)
     {
         using var writer = new StringWriter();
@@ -82,6 +86,7 @@ internal static class TestData
             ColorSystem = ColorSystemSupport.NoColors,
             Interactive = InteractionSupport.No,
             Out = new AnsiConsoleOutput(writer),
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
         });
         console.Profile.Width = 1000;
         render(console);
