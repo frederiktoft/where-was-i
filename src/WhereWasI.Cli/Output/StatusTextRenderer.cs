@@ -31,7 +31,7 @@ internal static class StatusTextRenderer
                 Branch(o),
                 o.LastActivity is { } last ? Relative(now - last) : "[dim]-[/]",
                 Changes(o),
-                Count(o.UnpushedCount, "red"),
+                o.UnpushedCount is { } unpushed ? Count(unpushed, "red") : "[dim]-[/]",
                 Count(o.StashCount, "magenta"),
                 Warnings(o));
         }

@@ -1,4 +1,5 @@
 using WhereWasI.Application.Abstractions;
+using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
 
 namespace WhereWasI.Presentation.Tests;
@@ -145,6 +146,39 @@ public sealed class MainViewModelTests
         Assert.True(vm.HasError);
         Assert.Contains("boom", vm.ErrorMessage, StringComparison.Ordinal);
         Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task A_replaced_scan_that_fails_does_not_show_an_error()
+    {
+        var first = new TaskCompletionSource<ScanResult>();
+        _scanner.AsyncResult = request => _scanner.Requests.Count == 1 ? first.Task : Task.FromResult(TestData.Scan(request));
+        var vm = Create(WithRoots(), out _);
+
+        var initialization = vm.InitializeAsync();
+        vm.SelectedPreset = RangePreset.Today;
+        first.SetException(new InvalidOperationException("stale"));
+        await initialization;
+
+        Assert.Equal(2, _scanner.Requests.Count);
+        Assert.Null(vm.ErrorMessage);
+        Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task Saving_settings_that_drop_the_selected_preset_scans_once()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+        vm.SelectedPreset = RangePreset.Last30Days;
+        Assert.Equal(2, _scanner.Requests.Count);
+
+        vm.OpenSettingsCommand.Execute(null);
+        vm.Settings.DefaultDays = 30;
+        await vm.Settings.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(RangePreset.RecentDays, vm.SelectedPreset);
+        Assert.Equal(3, _scanner.Requests.Count);
     }
 
     /// <summary>All events currently on the timeline, flattened across days and repositories.</summary>

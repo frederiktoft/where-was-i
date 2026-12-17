@@ -12,9 +12,6 @@ public enum BadgeTone
     /// <summary>Informational, e.g. staged files or stashes.</summary>
     Info,
 
-    /// <summary>Something is in a good state.</summary>
-    Success,
-
     /// <summary>Work that is not safe yet, e.g. unstaged changes or unpushed commits.</summary>
     Warning,
 

@@ -45,7 +45,10 @@ public sealed record RepositoryWarning(WarningKind Kind, string Message, string?
 /// <param name="UnstagedCount">Number of unstaged changes.</param>
 /// <param name="UntrackedCount">Number of untracked files.</param>
 /// <param name="ConflictedCount">Number of files with merge conflicts.</param>
-/// <param name="UnpushedCount">Number of commits on local branches that are on no remote.</param>
+/// <param name="UnpushedCount">
+/// Number of commits on local branches that are on no remote; null when the repository has no remote, so there
+/// is nothing to push to (see <see cref="WarningKind.NoRemote"/>).
+/// </param>
 /// <param name="StashCount">Number of stash entries.</param>
 /// <param name="Branches">Every local branch with its tracking state.</param>
 /// <param name="Warnings">What needs attention: changes first, then HEAD, branches or remotes, then stashes. Empty when everything is committed and pushed.</param>
@@ -58,7 +61,7 @@ public sealed record RepositoryOverview(
     int UnstagedCount,
     int UntrackedCount,
     int ConflictedCount,
-    int UnpushedCount,
+    int? UnpushedCount,
     int StashCount,
     IReadOnlyList<BranchStatus> Branches,
     IReadOnlyList<RepositoryWarning> Warnings,

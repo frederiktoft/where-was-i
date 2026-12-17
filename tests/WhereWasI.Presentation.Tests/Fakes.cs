@@ -15,11 +15,14 @@ internal sealed class FakeScanner : IActivityScanner
     /// <summary>Produces the result for a request; defaults to <see cref="TestData.Scan"/>. Throw from it to simulate a failing scan.</summary>
     public Func<ScanRequest, ScanResult> Result { get; set; } = TestData.Scan;
 
-    /// <summary>Records the request and returns <see cref="Result"/> without reporting progress.</summary>
+    /// <summary>When set, used instead of <see cref="Result"/>, so a test can hold a scan open and finish it later.</summary>
+    public Func<ScanRequest, Task<ScanResult>>? AsyncResult { get; set; }
+
+    /// <summary>Records the request and returns <see cref="AsyncResult"/> or <see cref="Result"/> without reporting progress.</summary>
     public Task<ScanResult> ScanAsync(ScanRequest request, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         Requests.Add(request);
-        return Task.FromResult(Result(request));
+        return AsyncResult is { } asyncResult ? asyncResult(request) : Task.FromResult(Result(request));
     }
 }
 

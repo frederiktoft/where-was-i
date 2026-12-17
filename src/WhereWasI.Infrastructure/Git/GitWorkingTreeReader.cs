@@ -48,7 +48,7 @@ internal sealed class GitWorkingTreeReader : IWorkingTreeReader
         }
 
         // A deleted file has no time of its own; deleting it updated its nearest surviving folder.
-        var root = Path.GetFullPath(repositoryPath);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryPath));
         for (var folder = Path.GetDirectoryName(fullPath); folder is not null && folder.Length >= root.Length; folder = Path.GetDirectoryName(folder))
         {
             if (Directory.Exists(folder))

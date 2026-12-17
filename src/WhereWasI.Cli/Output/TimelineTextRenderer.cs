@@ -21,6 +21,29 @@ internal static class TimelineTextRenderer
     /// </remarks>
     private const int MaxChangesPerRepositoryDay = 10;
 
+    /// <summary>
+    /// Formats the range for the header with an inclusive end, e.g. "Fri 11 Dec – Thu 17 Dec" for a range that
+    /// ends at midnight on the 18th, or "Thu 17 Dec" for a single whole day.
+    /// </summary>
+    /// <param name="range">The half-open range to describe.</param>
+    /// <param name="timeZone">Time zone for the displayed dates and times.</param>
+    /// <returns>The text; times are only shown for an end that is not at midnight.</returns>
+    private static string RangeText(DateRange range, TimeZoneInfo timeZone)
+    {
+        var from = TimeZoneInfo.ConvertTime(range.From, timeZone);
+        var to = TimeZoneInfo.ConvertTime(range.To, timeZone);
+        var fromText = from.ToString(from.TimeOfDay == TimeSpan.Zero ? "ddd d MMM" : "ddd d MMM HH:mm", CultureInfo.InvariantCulture);
+        if (to.TimeOfDay != TimeSpan.Zero)
+        {
+            return Invariant($"{fromText} – {to:ddd d MMM HH:mm}");
+        }
+
+        var lastDay = to.AddDays(-1);
+        return from.TimeOfDay == TimeSpan.Zero && from.Date == lastDay.Date
+            ? fromText
+            : Invariant($"{fromText} – {lastDay:ddd d MMM}");
+    }
+
     /// <summary>Writes the timeline to the console.</summary>
     /// <param name="timeline">The filtered timeline to write.</param>
     /// <param name="scan">The scan the timeline was built from; supplies identity, repository count and scan errors.</param>
@@ -29,12 +52,10 @@ internal static class TimelineTextRenderer
     public static void Render(Timeline timeline, ScanResult scan, TimelineQuery query, TimeZoneInfo timeZone)
     {
         var console = AnsiConsole.Console;
-        var from = TimeZoneInfo.ConvertTime(timeline.Range.From, timeZone);
-        var to = TimeZoneInfo.ConvertTime(timeline.Range.To, timeZone);
         var who = query.OnlyMine
             ? $"commits by {(scan.Identity.Emails.Count == 0 ? "(no e-mail configured)" : string.Join(", ", scan.Identity.Emails))}"
             : "commits by all authors";
-        console.MarkupLine(Invariant($"[dim]{from:ddd d MMM HH:mm} – {to:ddd d MMM HH:mm} · {scan.Snapshots.Count} repositories · {Markup.Escape(who)}[/]"));
+        console.MarkupLine(Invariant($"[dim]{RangeText(timeline.Range, timeZone)} · {scan.Snapshots.Count} repositories · {Markup.Escape(who)}[/]"));
 
         if (timeline.Days.Count == 0)
         {

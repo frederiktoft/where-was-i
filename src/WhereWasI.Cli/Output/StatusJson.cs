@@ -22,7 +22,11 @@ internal sealed record StatusDocument(DateTimeOffset GeneratedAt, IReadOnlyList<
 /// <param name="Unstaged">Number of tracked files with unstaged changes.</param>
 /// <param name="Untracked">Number of untracked files (ignored files excluded).</param>
 /// <param name="Conflicted">Number of files with unresolved merge conflicts.</param>
-/// <param name="Unpushed">Commits on local branches that are not on any remote; 0 when the repository has no remote.</param>
+/// <param name="Unpushed">
+/// Commits on local branches that are not on any remote; omitted when the repository has no remote (once it has
+/// commits, a <c>noRemote</c> warning says so). In the timeline, such a repository's commits all have
+/// <c>pushed: false</c>.
+/// </param>
 /// <param name="Stashes">Number of stash entries.</param>
 /// <param name="Branches">Local branches with their upstream tracking state.</param>
 /// <param name="Warnings">Things that need attention (uncommitted work, unpushed commits, missing upstreams, ...).</param>
@@ -36,7 +40,7 @@ internal sealed record RepositoryStatusDto(
     int Unstaged,
     int Untracked,
     int Conflicted,
-    int Unpushed,
+    int? Unpushed,
     int Stashes,
     IReadOnlyList<BranchDto> Branches,
     IReadOnlyList<WarningDto> Warnings,

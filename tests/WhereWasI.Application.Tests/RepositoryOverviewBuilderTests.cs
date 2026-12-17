@@ -91,9 +91,10 @@ public sealed class RepositoryOverviewBuilderTests
     {
         var snapshot = Snapshot(Repo("a"), remotes: [], branches: [new BranchStatus("main", null, 0, 0, false, null), new BranchStatus("x", null, 0, 0, false, null)]);
 
-        var warning = Assert.Single(RepositoryOverviewBuilder.Build(snapshot, Identity).Warnings);
+        var overview = RepositoryOverviewBuilder.Build(snapshot, Identity);
 
-        Assert.Equal(WarningKind.NoRemote, warning.Kind);
+        Assert.Equal(WarningKind.NoRemote, Assert.Single(overview.Warnings).Kind);
+        Assert.Null(overview.UnpushedCount);
     }
 
     [Fact]

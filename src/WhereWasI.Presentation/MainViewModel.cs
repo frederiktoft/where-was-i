@@ -51,6 +51,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     private bool _initialized;
 
+    /// <summary>
+    /// Set while <see cref="OnSettingsSavedAsync"/> applies new settings, so a preset change it causes does
+    /// not start a scan of its own on top of the rescan that follows.
+    /// </summary>
+    private bool _applyingSettings;
+
     /// <summary>Creates the view model and its children. Nothing is loaded or scanned until <see cref="InitializeAsync"/>.</summary>
     /// <param name="scanner">Scans repositories for activity.</param>
     /// <param name="settingsStore">Loads and saves the settings.</param>
@@ -244,10 +250,13 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Starts a scan (fire-and-forget) for a changed range, once initialized. <see cref="ScanAsync"/> handles its own errors.</summary>
+    /// <summary>
+    /// Starts a scan (fire-and-forget) for a changed range, once initialized and unless new settings are being
+    /// applied. <see cref="ScanAsync"/> handles its own errors.
+    /// </summary>
     private void RescanForNewRange()
     {
-        if (_initialized)
+        if (_initialized && !_applyingSettings)
         {
             _ = ScanAsync();
         }
@@ -257,7 +266,16 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task OnSettingsSavedAsync(AppSettings settings)
     {
         _settings = settings;
-        ApplySettings();
+        _applyingSettings = true;
+        try
+        {
+            ApplySettings();
+        }
+        finally
+        {
+            _applyingSettings = false;
+        }
+
         IsSettingsOpen = false;
         await ScanAsync();
     }
@@ -280,7 +298,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// Each scan owns a <see cref="CancellationTokenSource"/> stored in <see cref="_scanCts"/>; a scan that
     /// is no longer the current one ignores its progress reports and results, and only the current scan
     /// resets <see cref="IsBusy"/>. Results are applied only when the scan was not cancelled. Never throws:
-    /// failures end up in <see cref="ErrorMessage"/>. Does nothing (beyond cancelling) in the empty state.
+    /// failures of the current scan end up in <see cref="ErrorMessage"/>; a replaced scan's failure is dropped. Does nothing (beyond cancelling) in the empty state.
     /// </remarks>
     private async Task ScanAsync()
     {
@@ -335,7 +353,10 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            ErrorMessage = $"Scan failed: {ex.Message}";
+            if (_scanCts == cts)
+            {
+                ErrorMessage = $"Scan failed: {ex.Message}";
+            }
         }
         finally
         {

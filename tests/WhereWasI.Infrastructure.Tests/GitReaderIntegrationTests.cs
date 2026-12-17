@@ -169,8 +169,8 @@ public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
 }
 
 /// <summary>
-/// Integration tests for <see cref="GitWorkingTreeReader"/>, <see cref="GitIdentityReader"/> and
-/// <see cref="GitRunner"/> error, exit code and cancellation handling.
+/// Integration tests for <see cref="GitWorkingTreeReader"/> and <see cref="GitRunner"/> error, exit code and
+/// cancellation handling.
 /// </summary>
 public sealed class GitWorkingTreeIntegrationTests : GitIntegrationTestBase
 {
@@ -225,16 +225,17 @@ public sealed class GitWorkingTreeIntegrationTests : GitIntegrationTestBase
     }
 
     [Fact]
-    public async Task Configured_emails_are_distinct_and_case_insensitive()
+    public async Task Deleted_file_is_dated_by_its_folder_when_the_repository_path_ends_with_a_separator()
     {
-        var one = TestRepo.Init(Temp.Combine("one"));
-        one.Git("config", "user.email", "Me@Example.com");
-        var two = TestRepo.Init(Temp.Combine("two"));
-        two.Git("config", "user.email", "me@example.com");
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.Write("c.txt", "c\n");
+        repo.CommitAll("init");
+        repo.Delete("c.txt");
+        var withSeparator = new RepositoryInfo(repo.Info.Name, repo.Path + Path.DirectorySeparatorChar);
 
-        var emails = await new GitIdentityReader().GetConfiguredEmailsAsync([one.Info, two.Info], CancellationToken.None);
+        var status = await WorkingTree.GetStatusAsync(withSeparator, CancellationToken.None);
 
-        Assert.Single(emails, e => e.Equals("me@example.com", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(new DateTimeOffset(Directory.GetLastWriteTimeUtc(repo.Path)), Assert.Single(status.Entries).LastModified);
     }
 
     [Fact]
@@ -267,5 +268,49 @@ public sealed class GitWorkingTreeIntegrationTests : GitIntegrationTestBase
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => GitRunner.RunAsync(Temp.Path, ["--version"], cts.Token));
+    }
+}
+
+/// <summary>Groups tests that change the test process's environment, which xunit then runs alone.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class ProcessEnvironmentTests
+{
+    /// <summary>The collection name used in <see cref="CollectionAttribute"/>.</summary>
+    public const string Name = "Process environment";
+}
+
+/// <summary>
+/// Integration tests for <see cref="GitIdentityReader"/>. It reads the global git config through
+/// <see cref="GitRunner"/>, so each test points <c>GIT_CONFIG_GLOBAL</c> at a file of its own instead of the
+/// developer's real config.
+/// </summary>
+[Collection(ProcessEnvironmentTests.Name)]
+public sealed class GitIdentityIntegrationTests : GitIntegrationTestBase
+{
+    [Fact]
+    public async Task Configured_emails_are_distinct_and_case_insensitive()
+    {
+        var globalConfig = Temp.Combine("global.gitconfig");
+        File.WriteAllText(globalConfig, "[user]\n\temail = global@example.com\n");
+        var one = TestRepo.Init(Temp.Combine("one"));
+        one.Git("config", "user.email", "Me@Example.com");
+        var two = TestRepo.Init(Temp.Combine("two"));
+        two.Git("config", "user.email", "me@example.com");
+
+        var previous = Environment.GetEnvironmentVariable("GIT_CONFIG_GLOBAL");
+        Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", globalConfig);
+        IReadOnlyList<string> emails;
+        try
+        {
+            emails = await new GitIdentityReader().GetConfiguredEmailsAsync([one.Info, two.Info], CancellationToken.None);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", previous);
+        }
+
+        Assert.Equal(2, emails.Count);
+        Assert.Contains("global@example.com", emails);
+        Assert.Single(emails, e => e.Equals("me@example.com", StringComparison.OrdinalIgnoreCase));
     }
 }

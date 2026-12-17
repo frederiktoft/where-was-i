@@ -39,7 +39,7 @@ public static class RepositoryOverviewBuilder
             Count(WorkingTreeArea.Unstaged),
             Count(WorkingTreeArea.Untracked),
             Count(WorkingTreeArea.Conflicted),
-            snapshot.UnpushedCommits.Count,
+            snapshot.Error is null && snapshot.Refs.Remotes.Count == 0 ? null : snapshot.UnpushedCommits.Count,
             snapshot.Stashes.Count,
             snapshot.Refs.Branches,
             warnings,

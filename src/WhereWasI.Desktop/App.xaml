@@ -77,10 +77,6 @@
                     <Setter Property="Background" Value="{DynamicResource SystemFillColorAttentionBackgroundBrush}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Tone}" Value="{x:Static common:BadgeTone.Success}">
-                    <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
-                    <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                </DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="{x:Static common:BadgeTone.Warning}">
                     <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />

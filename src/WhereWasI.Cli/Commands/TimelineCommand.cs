@@ -60,7 +60,7 @@ internal static class TimelineCommand
         };
         var search = new Option<string>("--search")
         {
-            Description = "Only events whose commit subject, file path, branch or stash message contains this text.",
+            Description = "Only events whose commit subject, commit hash prefix, file path, branch or stash message contains this text.",
             HelpName = "text",
         };
         var kinds = new Option<string[]>("--kind")

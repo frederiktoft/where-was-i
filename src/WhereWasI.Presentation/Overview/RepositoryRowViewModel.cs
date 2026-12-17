@@ -12,12 +12,6 @@ namespace WhereWasI.Presentation.Overview;
 /// <param name="Path">Full path of the working tree, shown as a tooltip.</param>
 /// <param name="BranchText">Current branch, or "detached", "no commits" or "scan failed".</param>
 /// <param name="LastActivityText">Your most recent activity relative to the scan, e.g. "3h ago", or "no activity".</param>
-/// <param name="StagedCount">Number of staged entries.</param>
-/// <param name="UnstagedCount">Number of modified but unstaged entries.</param>
-/// <param name="UntrackedCount">Number of untracked files.</param>
-/// <param name="ConflictedCount">Number of entries with merge conflicts.</param>
-/// <param name="UnpushedCount">Number of local commits not on any remote.</param>
-/// <param name="StashCount">Number of stashes.</param>
 /// <param name="Counts">Working tree breakdown (conflicted, staged, unstaged, untracked). Unpushed commits and stashes show up as warnings.</param>
 /// <param name="Warnings">Work at risk or problems, one badge per warning.</param>
 /// <param name="Error">Why the scan of this repository failed, or null when it succeeded.</param>
@@ -26,12 +20,6 @@ public sealed record RepositoryRowViewModel(
     string Path,
     string BranchText,
     string LastActivityText,
-    int StagedCount,
-    int UnstagedCount,
-    int UntrackedCount,
-    int ConflictedCount,
-    int UnpushedCount,
-    int StashCount,
     IReadOnlyList<Badge> Counts,
     IReadOnlyList<Badge> Warnings,
     string? Error)
@@ -65,12 +53,6 @@ public sealed record RepositoryRowViewModel(
             overview.Repository.Path,
             overview.Error is not null ? "scan failed" : overview.CurrentBranch ?? BranchlessLabel(overview),
             overview.LastActivity is { } last ? RelativeTime.Format(last, now) : "no activity",
-            overview.StagedCount,
-            overview.UnstagedCount,
-            overview.UntrackedCount,
-            overview.ConflictedCount,
-            overview.UnpushedCount,
-            overview.StashCount,
             counts,
             overview.Warnings.Select(w => new Badge(w.Message, ToneOf(w.Kind))).ToList(),
             overview.Error);
