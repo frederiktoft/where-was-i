@@ -1,0 +1,129 @@
+using WhereWasI.Application.Abstractions;
+using WhereWasI.Domain;
+
+namespace WhereWasI.Presentation.Tests;
+
+public sealed class MainViewModelTests
+{
+    private readonly FakeScanner _scanner = new();
+
+    private MainViewModel Create(AppSettings settings, out FakeSettingsStore store, string? pickedFolder = null)
+    {
+        store = new FakeSettingsStore(settings);
+        return new MainViewModel(_scanner, store, new FakeFolderPicker(pickedFolder), TestData.Clock());
+    }
+
+    private static AppSettings WithRoots() => new() { RootFolders = [@"C:\src"] };
+
+    [Fact]
+    public async Task InitializeAsync_without_root_folders_shows_empty_state_and_does_not_scan()
+    {
+        var vm = Create(new AppSettings(), out _);
+
+        await vm.InitializeAsync();
+
+        Assert.Empty(_scanner.Requests);
+        Assert.True(vm.IsEmptyState);
+        Assert.True(vm.ShowEmptyState);
+        Assert.False(vm.ShowActivity);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_with_root_folders_scans_and_fills_timeline_and_overview()
+    {
+        var vm = Create(WithRoots(), out _);
+
+        await vm.InitializeAsync();
+
+        var request = Assert.Single(_scanner.Requests);
+        Assert.Equal([@"C:\src"], request.RootFolders);
+        Assert.False(vm.IsEmptyState);
+        Assert.False(vm.IsBusy);
+        Assert.NotNull(vm.LastScanned);
+        Assert.NotEmpty(vm.Timeline.Days);
+        Assert.Equal(2, vm.Overview.Rows.Count);
+        Assert.Contains(vm.Timeline.FailedRepositories, f => f.StartsWith("beta", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task InitializeAsync_uses_the_default_days_range()
+    {
+        var vm = Create(WithRoots() with { DefaultDays = 7 }, out _);
+
+        await vm.InitializeAsync();
+
+        var range = Assert.Single(_scanner.Requests).Range;
+        Assert.Equal(TestData.Local(11, 0), range.From);
+        Assert.Equal(TestData.Local(18, 0), range.To);
+    }
+
+    [Fact]
+    public async Task Changing_filters_rebuilds_the_timeline_without_rescanning()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+        var mineOnly = AllEvents(vm);
+
+        vm.Timeline.OnlyMine = false;
+        var everyone = AllEvents(vm);
+        vm.Timeline.ShowCommits = false;
+        var noCommits = AllEvents(vm);
+        vm.Timeline.SearchText = "Program";
+        var searched = AllEvents(vm);
+
+        Assert.Single(_scanner.Requests);
+        Assert.Equal(mineOnly.Count + 1, everyone.Count);
+        Assert.DoesNotContain(noCommits, e => e.Kind == ActivityKind.Commit);
+        Assert.Equal("src/Program.cs", Assert.Single(searched).Title);
+    }
+
+    [Fact]
+    public async Task Changing_the_range_rescans_with_the_new_range()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+
+        vm.SelectedPreset = RangePreset.Yesterday;
+
+        Assert.Equal(2, _scanner.Requests.Count);
+        Assert.Equal(new DateRange(TestData.Local(16, 0), TestData.Local(17, 0)), _scanner.Requests[^1].Range);
+    }
+
+    [Fact]
+    public async Task Saving_settings_persists_them_and_rescans()
+    {
+        var vm = Create(new AppSettings(), out var store, pickedFolder: @"D:\work");
+        await vm.InitializeAsync();
+
+        vm.OpenSettingsCommand.Execute(null);
+        vm.Settings.AddFolderCommand.Execute(null);
+        vm.Settings.NewEmail = "work@example.com";
+        vm.Settings.AddEmailCommand.Execute(null);
+        await vm.Settings.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, store.SaveCount);
+        Assert.Equal([@"D:\work"], store.Current.RootFolders);
+        Assert.Equal(["work@example.com"], store.Current.AdditionalEmails);
+        var request = Assert.Single(_scanner.Requests);
+        Assert.Equal([@"D:\work"], request.RootFolders);
+        Assert.False(vm.IsSettingsOpen);
+        Assert.False(vm.IsEmptyState);
+        Assert.True(vm.ShowActivity);
+    }
+
+    [Fact]
+    public async Task A_failing_scan_is_reported_as_an_error()
+    {
+        _scanner.Result = _ => throw new InvalidOperationException("boom");
+        var vm = Create(WithRoots(), out _);
+
+        await vm.InitializeAsync();
+
+        Assert.True(vm.HasError);
+        Assert.Contains("boom", vm.ErrorMessage, StringComparison.Ordinal);
+        Assert.False(vm.IsBusy);
+    }
+
+    private static List<Timeline.TimelineEventViewModel> AllEvents(MainViewModel vm) =>
+        vm.Timeline.Days.SelectMany(d => d.Repositories).SelectMany(r => r.Events).ToList();
+}

@@ -1,0 +1,251 @@
+using WhereWasI.Domain;
+using WhereWasI.Infrastructure.Git;
+
+namespace WhereWasI.Infrastructure.Tests;
+
+/// <summary>Integration tests are split into classes so xunit runs them in parallel.</summary>
+public abstract class GitIntegrationTestBase : IDisposable
+{
+    protected static readonly DateTimeOffset Day1 = new(2026, 1, 10, 10, 0, 0, TimeSpan.FromHours(1));
+    protected static readonly DateTimeOffset Day2 = new(2026, 1, 11, 10, 0, 0, TimeSpan.Zero);
+    protected static readonly DateTimeOffset Later = new(2026, 1, 25, 10, 0, 0, TimeSpan.Zero);
+
+    internal TempDirectory Temp { get; } = new();
+
+    internal GitHistoryReader History { get; } = new();
+
+    internal GitWorkingTreeReader WorkingTree { get; } = new();
+
+    internal GitBranchReader Branches { get; } = new();
+
+    public void Dispose()
+    {
+        Temp.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}
+
+public sealed class GitHistoryIntegrationTests : GitIntegrationTestBase
+{
+    [Fact]
+    public async Task Commits_include_kinds_line_counts_and_renames_filtered_by_author_date()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.Write("a.txt", "1\n2\n3\n4\n5\n6\n");
+        repo.WriteBytes("bin.dat", [0, 1, 2]);
+        repo.Write("del.txt", "x\n");
+        repo.CommitAll("first", Day1);
+
+        repo.Git("mv", "a.txt", "b.txt");
+        repo.Write("b.txt", "1\n2\n3\n4\n5\n6\n7\n");
+        repo.WriteBytes("bin.dat", [0, 3, 4]);
+        repo.Delete("del.txt");
+        repo.Write("n.txt", "new\n");
+        var secondSha = repo.CommitAll("second | \"odd\" æøå", Day2);
+
+        repo.CommitAll("authored before range, committed in range", Day1.AddDays(-5), Day2);
+        repo.CommitAll("rebased: authored in range, committed later", Day2.AddHours(2), Later);
+        repo.CommitAll("outside range", Later);
+
+        var range = new DateRange(new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 12, 0, 0, 0, TimeSpan.Zero));
+        var commits = await History.GetCommitsAsync(repo.Info, range, CancellationToken.None);
+
+        Assert.Equal(
+            ["rebased: authored in range, committed later", "second | \"odd\" æøå", "first"],
+            commits.Select(c => c.Subject));
+        var second = commits[1];
+        Assert.Equal(secondSha, second.Sha);
+        Assert.Equal("Test Author", second.AuthorName);
+        Assert.Equal("author@example.com", second.AuthorEmail);
+        Assert.Equal(Day2, second.AuthorDate);
+        Assert.Equal("main", second.Branch);
+        Assert.Equal(
+            [
+                new FileChange("b.txt", FileChangeKind.Renamed, "a.txt", 1, 0),
+                new FileChange("bin.dat", FileChangeKind.Modified, null, null, null),
+                new FileChange("del.txt", FileChangeKind.Deleted, null, 0, 1),
+                new FileChange("n.txt", FileChangeKind.Added, null, 1, 0),
+            ],
+            second.Files.OrderBy(f => f.Path, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Stashes_are_listed_newest_first_with_branch()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.Write("a.txt", "a\n");
+        repo.CommitAll("init");
+        repo.Write("a.txt", "changed\n");
+        repo.Git("stash", "-q");
+        repo.Git("checkout", "-q", "-b", "feat");
+        repo.Write("a.txt", "changed again\n");
+        repo.Git("stash", "push", "-q", "-m", "custom message");
+
+        var stashes = await History.GetStashesAsync(repo.Info, CancellationToken.None);
+
+        Assert.Equal(2, stashes.Count);
+        Assert.Equal(new Stash(0, "On feat: custom message", TestRepo.DefaultDate, "feat"), stashes[0]);
+        Assert.Equal(1, stashes[1].Index);
+        Assert.Equal("main", stashes[1].Branch);
+        Assert.StartsWith("WIP on main:", stashes[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Repository_without_commits_is_not_an_error()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.Write("draft.txt", "x\n");
+        var range = new DateRange(TestRepo.DefaultDate.AddYears(-1), TestRepo.DefaultDate.AddYears(1));
+
+        Assert.Empty(await History.GetCommitsAsync(repo.Info, range, CancellationToken.None));
+        Assert.Empty(await History.GetUnpushedCommitsAsync(repo.Info, 10, CancellationToken.None));
+        Assert.Empty(await History.GetStashesAsync(repo.Info, CancellationToken.None));
+        var refs = await Branches.GetRefsAsync(repo.Info, CancellationToken.None);
+        Assert.Empty(refs.Branches);
+        Assert.Empty(refs.Remotes);
+        var status = await WorkingTree.GetStatusAsync(repo.Info, CancellationToken.None);
+        Assert.Null(status.HeadSha);
+        Assert.Null(status.CurrentBranch);
+        Assert.Equal("draft.txt", Assert.Single(status.Entries).Path);
+    }
+}
+
+public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
+{
+    [Fact]
+    public async Task Unpushed_commits_ahead_behind_and_gone_upstream()
+    {
+        var remote = TestRepo.Init(Temp.Combine("remote.git"), "--bare");
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.CommitAll("pushed", Day1);
+        repo.Git("remote", "add", "origin", remote.Path);
+        repo.Git("push", "-q", "-u", "origin", "main");
+        repo.Git("branch", "feat");
+        repo.Git("push", "-q", "-u", "origin", "feat");
+        repo.Git("branch", "local-only");
+
+        var other = TestRepo.Open(Temp.Combine("other"));
+        TestRepo.Open(Temp.Path).Git("clone", "-q", remote.Path, other.Path);
+        other.CommitAll("from elsewhere", Day1.AddHours(1));
+        other.Git("push", "-q", "origin", "main");
+        other.Git("push", "-q", "origin", "--delete", "feat");
+
+        repo.CommitAll("local 1", Day2);
+        repo.CommitAll("local 2", Day2.AddHours(1));
+        repo.Git("fetch", "-q", "--prune");
+
+        var unpushed = await History.GetUnpushedCommitsAsync(repo.Info, 100, CancellationToken.None);
+        var refs = await Branches.GetRefsAsync(repo.Info, CancellationToken.None);
+
+        Assert.Equal(["local 2", "local 1"], unpushed.Select(c => c.Subject));
+        Assert.All(unpushed, c => Assert.Equal("main", c.Branch));
+        Assert.Equal(["origin"], refs.Remotes);
+        var main = refs.Branches.Single(b => b.Name == "main");
+        Assert.Equal(("origin/main", 2, 1, false), (main.Upstream, main.Ahead, main.Behind, main.UpstreamGone));
+        Assert.Equal(Day2.AddHours(1), main.LastCommitDate);
+        var feat = refs.Branches.Single(b => b.Name == "feat");
+        Assert.Equal(("origin/feat", true), (feat.Upstream, feat.UpstreamGone));
+        var localOnly = refs.Branches.Single(b => b.Name == "local-only");
+        Assert.Null(localOnly.Upstream);
+
+        var limited = await History.GetUnpushedCommitsAsync(repo.Info, 1, CancellationToken.None);
+        Assert.Single(limited);
+    }
+}
+
+public sealed class GitWorkingTreeIntegrationTests : GitIntegrationTestBase
+{
+    [Fact]
+    public async Task Status_reports_staged_unstaged_untracked_renamed_and_deleted_files()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.Write("a.txt", "a\n");
+        repo.Write("b.txt", "b\n");
+        repo.Write("c.txt", "c\n");
+        var head = repo.CommitAll("init");
+
+        repo.Write("a.txt", "a2\n");
+        repo.Git("add", "a.txt");
+        repo.Write("a.txt", "a3\n");
+        repo.Git("mv", "b.txt", "b2.txt");
+        repo.Delete("c.txt");
+        repo.Write("new/u.txt", "u\n");
+
+        var status = await WorkingTree.GetStatusAsync(repo.Info, CancellationToken.None);
+
+        Assert.Equal("main", status.CurrentBranch);
+        Assert.Equal(head, status.HeadSha);
+        Assert.Equal(
+            [
+                ("a.txt", WorkingTreeArea.Staged, FileChangeKind.Modified, (string?)null),
+                ("a.txt", WorkingTreeArea.Unstaged, FileChangeKind.Modified, null),
+                ("b2.txt", WorkingTreeArea.Staged, FileChangeKind.Renamed, "b.txt"),
+                ("c.txt", WorkingTreeArea.Unstaged, FileChangeKind.Deleted, null),
+                ("new/u.txt", WorkingTreeArea.Untracked, FileChangeKind.Untracked, null),
+            ],
+            status.Entries.Select(e => (e.Path, e.Area, e.Kind, e.OldPath)).OrderBy(e => e.Path, StringComparer.Ordinal).ThenBy(e => e.Area));
+        Assert.NotNull(status.Entries.First(e => e.Path == "a.txt").LastModified);
+        Assert.Equal(
+            new DateTimeOffset(Directory.GetLastWriteTimeUtc(repo.Path)),
+            status.Entries.Single(e => e.Path == "c.txt").LastModified);
+        Assert.False(File.Exists(Path.Combine(repo.Path, ".git", "index.lock")));
+    }
+
+    [Fact]
+    public async Task Detached_head_has_no_current_branch()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.CommitAll("one");
+        repo.Git("checkout", "-q", "--detach");
+
+        var status = await WorkingTree.GetStatusAsync(repo.Info, CancellationToken.None);
+
+        Assert.Null(status.CurrentBranch);
+        Assert.NotNull(status.HeadSha);
+    }
+
+    [Fact]
+    public async Task Configured_emails_are_distinct_and_case_insensitive()
+    {
+        var one = TestRepo.Init(Temp.Combine("one"));
+        one.Git("config", "user.email", "Me@Example.com");
+        var two = TestRepo.Init(Temp.Combine("two"));
+        two.Git("config", "user.email", "me@example.com");
+
+        var emails = await new GitIdentityReader().GetConfiguredEmailsAsync([one.Info, two.Info], CancellationToken.None);
+
+        Assert.Single(emails, e => e.Equals("me@example.com", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Failing_command_throws_with_exit_code_and_stderr()
+    {
+        var notARepo = Temp.CreateFolder("plain");
+
+        var ex = await Assert.ThrowsAsync<GitCommandException>(
+            () => GitRunner.RunAsync(notARepo, ["status"], CancellationToken.None));
+
+        Assert.NotEqual(0, ex.ExitCode);
+        Assert.Contains("not a git repository", ex.StandardError, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Accepted_exit_code_is_returned()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+
+        var result = await GitRunner.RunAsync(repo.Path, ["config", "--local", "--get", "no.such-key"], CancellationToken.None, 1);
+
+        Assert.Equal(1, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task Cancellation_is_honoured()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => GitRunner.RunAsync(Temp.Path, ["--version"], cts.Token));
+    }
+}

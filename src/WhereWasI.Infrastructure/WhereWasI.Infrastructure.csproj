@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\WhereWasI.Application\WhereWasI.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WhereWasI.Infrastructure.Tests" />
+  </ItemGroup>
+</Project>

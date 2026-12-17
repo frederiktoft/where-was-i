@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WhereWasI.Domain/WhereWasI.Domain.csproj" />
+    <Project Path="src/WhereWasI.Application/WhereWasI.Application.csproj" />
+    <Project Path="src/WhereWasI.Infrastructure/WhereWasI.Infrastructure.csproj" />
+    <Project Path="src/WhereWasI.Presentation/WhereWasI.Presentation.csproj" />
+    <Project Path="src/WhereWasI.Cli/WhereWasI.Cli.csproj" />
+    <Project Path="src/WhereWasI.Desktop/WhereWasI.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WhereWasI.Application.Tests/WhereWasI.Application.Tests.csproj" />
+    <Project Path="tests/WhereWasI.Infrastructure.Tests/WhereWasI.Infrastructure.Tests.csproj" />
+    <Project Path="tests/WhereWasI.Presentation.Tests/WhereWasI.Presentation.Tests.csproj" />
+  </Folder>
+</Solution>
