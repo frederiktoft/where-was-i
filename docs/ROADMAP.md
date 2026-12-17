@@ -10,7 +10,7 @@
 | 4 | Reflog events, work-time estimates, ticket grouping, Markdown export, open in editor/terminal/Explorer | Done (`6b9481c`) |
 | — | Review fixes for Phase 4 | Done (`3ad4469`) |
 | 5 | Claude skill on top of `--format json`; optional MCP server | Planned |
-| 6 | Continuous integration with GitHub Actions | Planned |
+| 6 | Continuous integration with GitHub Actions | Workflow added; first run on the first push |
 | 7 | Portable release builds | Planned |
 
 ## Phase 4 review fixes
@@ -96,6 +96,11 @@ other MCP clients use the data.
 (Phase 7).
 
 The repository is on GitHub (`frederiktoft/where-was-i`).
+
+**Status:** `.github/workflows/ci.yml`, `.github/dependabot.yml` and `global.json` are in place, and the
+workflow's commands pass locally. It has not run on GitHub yet, because nothing has been pushed.
+Not done yet: the Linux job, branch protection and CodeQL. The NuGet cache uses `actions/cache` keyed on
+`Directory.Packages.props` and the project files, because `setup-dotnet`'s own cache needs lock files.
 
 ### Workflow `ci.yml` (push to `main`, pull requests)
 

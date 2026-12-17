@@ -14,7 +14,7 @@ your repositories' index.
 
 ## Requirements
 
-- .NET 11 SDK
+- .NET 11 SDK (pinned in `global.json`)
 - git on `PATH`
 - Windows for the desktop app (the command line works anywhere .NET runs)
 
@@ -31,6 +31,10 @@ dotnet run --project src/WhereWasI.Cli -- timeline --root C:\Git --since 7d
 ```powershell
 dotnet test WhereWasI.slnx
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) builds in Release, runs the tests and checks formatting
+(`dotnet format whitespace WhereWasI.slnx --verify-no-changes`) on every push to `main` and every pull
+request.
 
 ### Command line
 
