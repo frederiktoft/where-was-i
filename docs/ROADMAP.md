@@ -8,7 +8,7 @@
 | 2 | Domain, git adapters, scanner, timeline and overview builders, `wherewasi` CLI | Done (`1834122`, `beac5ff`) |
 | 3 | WPF desktop app: timeline, repository overview, filters, settings | Done (`1834122`, `beac5ff`) |
 | 4 | Reflog events, work-time estimates, ticket grouping, Markdown export, open in editor/terminal/Explorer | Done (`6b9481c`) |
-| — | Review fixes for Phase 4 | Done (not yet committed) |
+| — | Review fixes for Phase 4 | Done (`3ad4469`) |
 | 5 | Claude skill on top of `--format json`; optional MCP server | Planned |
 | 6 | Continuous integration with GitHub Actions | Planned |
 | 7 | Portable release builds | Planned |
