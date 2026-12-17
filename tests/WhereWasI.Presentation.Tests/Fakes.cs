@@ -3,6 +3,7 @@ using WhereWasI.Application.Abstractions;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
 using WhereWasI.Presentation.Common;
+using WhereWasI.Presentation.Launching;
 
 namespace WhereWasI.Presentation.Tests;
 
@@ -58,6 +59,57 @@ internal sealed class FakeFolderPicker(string? folder) : IFolderPicker
 {
     /// <summary>Returns the folder given to the constructor.</summary>
     public string? PickFolder() => folder;
+}
+
+/// <summary>An <see cref="IClipboard"/> that keeps the copied texts in memory, and can simulate a locked clipboard.</summary>
+internal sealed class FakeClipboard : IClipboard
+{
+    /// <summary>Every text copied successfully, in order.</summary>
+    public List<string> Texts { get; } = [];
+
+    /// <summary>When true, <see cref="TrySetText"/> fails as if another program held the clipboard.</summary>
+    public bool IsLocked { get; set; }
+
+    /// <summary>Records <paramref name="text"/> and returns true, or returns false while <see cref="IsLocked"/>.</summary>
+    public bool TrySetText(string text)
+    {
+        if (IsLocked)
+        {
+            return false;
+        }
+
+        Texts.Add(text);
+        return true;
+    }
+}
+
+/// <summary>An <see cref="IFolderLauncher"/> that records requests instead of starting programs, and can simulate a failure.</summary>
+internal sealed class FakeFolderLauncher : IFolderLauncher
+{
+    /// <summary>Every request received, in order, as "editor|terminal|explorer: folder" (editor requests add " (command)").</summary>
+    public List<string> Calls { get; } = [];
+
+    /// <summary>When set, every request is recorded and then fails with this exception (e.g. the editor is not installed).</summary>
+    public FolderLaunchException? Error { get; set; }
+
+    /// <summary>Records the request as "editor: folder (command)"; a null command is recorded as "(automatic)".</summary>
+    public void OpenInEditor(string folder, string? editorCommand) => Record($"editor: {folder} ({editorCommand ?? "automatic"})");
+
+    /// <summary>Records the request as "terminal: folder".</summary>
+    public void OpenInTerminal(string folder) => Record($"terminal: {folder}");
+
+    /// <summary>Records the request as "explorer: folder".</summary>
+    public void ShowInExplorer(string folder) => Record($"explorer: {folder}");
+
+    /// <summary>Adds the call to <see cref="Calls"/>, then throws <see cref="Error"/> when it is set.</summary>
+    private void Record(string call)
+    {
+        Calls.Add(call);
+        if (Error is not null)
+        {
+            throw Error;
+        }
+    }
 }
 
 /// <summary>

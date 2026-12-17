@@ -206,6 +206,87 @@ public sealed class GitRefParserTests
     }
 }
 
+/// <summary>
+/// Unit tests for <see cref="GitReflogParser"/> on <c>git log --walk-reflogs -z</c> output and reflog messages copied
+/// from git 2.51.
+/// </summary>
+public sealed class GitReflogParserTests
+{
+    /// <summary>A well-formed SHA-1 for the first reflog record.</summary>
+    private const string Sha1 = "e0ac6d96613e2fbb02451eb11a6c11de0436aa2e";
+    /// <summary>A well-formed SHA-1 for the second reflog record.</summary>
+    private const string Sha2 = "157aaf9988f4b56af397e030c9340ada099c4510";
+
+    [Fact]
+    public void Parses_sha_reflog_time_and_message_and_leaves_out_plain_commits()
+    {
+        var output =
+            $"{Sha1}\u001fHEAD@{{2026-12-17T10:17:42+01:00}}\u001fmerge feature: Merge made by the 'ort' strategy.\0" +
+            $"{Sha2}\u001fHEAD@{{2026-12-17T10:17:41+01:00}}\u001frebase (pick): three\0" +
+            $"{Sha2}\u001fHEAD@{{2026-12-17T10:17:40+01:00}}\u001fcommit: two\0" +
+            $"{Sha2}\u001fHEAD@{{2026-12-17T09:17:39Z}}\u001fcheckout: moving from main to feature/x\0";
+
+        var entries = GitReflogParser.Parse(output);
+
+        Assert.Equal(
+            [
+                new ReflogEntry(Sha1, new DateTimeOffset(2026, 12, 17, 10, 17, 42, TimeSpan.FromHours(1)), ReflogAction.Merge, "merge feature: Merge made by the 'ort' strategy."),
+                new ReflogEntry(Sha2, new DateTimeOffset(2026, 12, 17, 9, 17, 39, TimeSpan.Zero), ReflogAction.Checkout, "checkout: moving from main to feature/x"),
+            ],
+            entries);
+    }
+
+    [Fact]
+    public void Empty_output_yields_no_entries() => Assert.Empty(GitReflogParser.Parse(string.Empty));
+
+    [Fact]
+    public void A_record_without_a_dated_selector_is_rejected() =>
+        Assert.Throws<FormatException>(() => GitReflogParser.Parse($"{Sha1}\u001fHEAD@{{0}}x\u001fcommit: one\0"));
+
+    [Theory]
+    [InlineData("checkout: moving from main to feature", ReflogAction.Checkout)]
+    [InlineData("checkout: moving from 3c7bd4b786cc5c6a470a96e55f2874790c28f3b5 to main", ReflogAction.Checkout)]
+    [InlineData("reset: moving to HEAD~1", ReflogAction.Reset)]
+    [InlineData("rebase (finish): returning to refs/heads/feature", ReflogAction.Rebase)]
+    [InlineData("rebase -i (finish): returning to refs/heads/feature", ReflogAction.Rebase)]
+    [InlineData("rebase (finish): refs/heads/feature onto 2721762", ReflogAction.Rebase)]
+    [InlineData("commit (amend): three+four", ReflogAction.Amend)]
+    [InlineData("merge feature: Merge made by the 'ort' strategy.", ReflogAction.Merge)]
+    [InlineData("merge other: Fast-forward", ReflogAction.Merge)]
+    [InlineData("commit (merge): Merge branch 'conf'", ReflogAction.Merge)]
+    [InlineData("pull: Fast-forward", ReflogAction.Pull)]
+    [InlineData("pull -q --no-rebase --no-edit: Merge made by the 'ort' strategy.", ReflogAction.Pull)]
+    [InlineData("pull --rebase -q: Fast-forward", ReflogAction.Pull)]
+    [InlineData("pull -q --rebase (finish): returning to refs/heads/main", ReflogAction.Pull)]
+    [InlineData("cherry-pick: pickme", ReflogAction.CherryPick)]
+    [InlineData("commit (cherry-pick): kc", ReflogAction.CherryPick)]
+    public void Classifies_actions(string message, ReflogAction expected) =>
+        Assert.Equal(expected, GitReflogParser.Classify(message));
+
+    [Theory]
+    [InlineData("commit: two")]
+    [InlineData("commit (initial): one")]
+    [InlineData("clone: from https://example.com/repo.git")]
+    [InlineData("branch: Created from HEAD")]
+    [InlineData("initial pull")]
+    [InlineData("revert: Revert \"kz\"")]
+    [InlineData("checkout: moving from main to main")]
+    [InlineData("reset: moving to HEAD")]
+    [InlineData("rebase (start): checkout main")]
+    [InlineData("rebase (pick): three")]
+    [InlineData("rebase (squash): three")]
+    [InlineData("rebase (fixup): three")]
+    [InlineData("rebase (reword): three")]
+    [InlineData("rebase (edit): three")]
+    [InlineData("rebase (continue): three")]
+    [InlineData("rebase (abort): returning to refs/heads/feature")]
+    [InlineData("rebase -i (start): checkout HEAD~2")]
+    [InlineData("pull -q --rebase (start): checkout 2aa6f907ecb50f0b9213234808048728b55c7adb")]
+    [InlineData("pull -q --rebase (pick): local1")]
+    [InlineData("")]
+    public void Leaves_out_other_entries(string message) => Assert.Null(GitReflogParser.Classify(message));
+}
+
 /// <summary>Unit tests for <see cref="GitStashParser"/> on hand-written <c>git stash list -z</c> output.</summary>
 public sealed class GitStashParserTests
 {

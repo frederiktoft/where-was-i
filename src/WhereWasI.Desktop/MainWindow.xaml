@@ -1,7 +1,10 @@
 <!--
     Main window, bound to MainViewModel. Rows: toolbar (title, range, refresh, settings), scan
     progress, error banner, and a content row that shows one of: the activity view (repository list
-    and timeline), the "no folders yet" empty state, or the settings page.
+    and timeline), the "no folders yet" empty state, or the settings page. Repository cards and
+    timeline repository groups offer "open in editor / terminal / Explorer" as hover buttons and a
+    context menu. The timeline has kind toggles, text and ticket filters, estimated work times in its
+    day and repository headers, and a "Copy as Markdown" button.
 -->
 <Window x:Class="WhereWasI.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,6 +19,76 @@
         Title="{Binding Title}" Width="1400" Height="900" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
+        <!--
+            Repository actions (open in editor, terminal, Explorer). The commands live on MainViewModel and
+            take the repository path; the proxy makes MainViewModel reachable from context menus, which are
+            outside the visual tree. Each user of these resources has a repository row (Path) as data context.
+        -->
+        <local:BindingProxy x:Key="MainProxy" Data="{Binding}" />
+
+        <ContextMenu x:Key="RepositoryContextMenu" x:Shared="False">
+            <MenuItem Header="Open in editor" Command="{Binding Data.OpenInEditorCommand, Source={StaticResource MainProxy}}" CommandParameter="{Binding Path}">
+                <MenuItem.Icon>
+                    <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Open in terminal" Command="{Binding Data.OpenInTerminalCommand, Source={StaticResource MainProxy}}" CommandParameter="{Binding Path}">
+                <MenuItem.Icon>
+                    <TextBlock Text="&#xE756;" Style="{StaticResource IconText}" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Show in Explorer" Command="{Binding Data.ShowInExplorerCommand, Source={StaticResource MainProxy}}" CommandParameter="{Binding Path}">
+                <MenuItem.Icon>
+                    <TextBlock Text="&#xE838;" Style="{StaticResource IconText}" />
+                </MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
+        <Style x:Key="RepositoryActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="5,3" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CommandParameter" Value="{Binding Path}" />
+        </Style>
+
+        <!--
+            The action buttons, used as <Control Template="{StaticResource RepositoryActions}" />. Hidden until
+            the pointer or keyboard focus is on the card (the item's ContentPresenter), so the lists stay calm;
+            Opacity rather than Visibility keeps them reachable with Tab.
+        -->
+        <ControlTemplate x:Key="RepositoryActions" TargetType="Control">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Opacity" Value="0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="True">
+                                <Setter Property="Opacity" Value="1" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="True">
+                                <Setter Property="Opacity" Value="1" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <Button Style="{StaticResource RepositoryActionButton}" ToolTip="Open in editor"
+                        Command="{Binding Data.OpenInEditorCommand, Source={StaticResource MainProxy}}">
+                    <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" FontSize="12" />
+                </Button>
+                <Button Style="{StaticResource RepositoryActionButton}" ToolTip="Open in terminal"
+                        Command="{Binding Data.OpenInTerminalCommand, Source={StaticResource MainProxy}}">
+                    <TextBlock Text="&#xE756;" Style="{StaticResource IconText}" FontSize="12" />
+                </Button>
+                <Button Style="{StaticResource RepositoryActionButton}" ToolTip="Show in Explorer"
+                        Command="{Binding Data.ShowInExplorerCommand, Source={StaticResource MainProxy}}">
+                    <TextBlock Text="&#xE838;" Style="{StaticResource IconText}" FontSize="12" />
+                </Button>
+            </StackPanel>
+        </ControlTemplate>
+
         <!-- One changed file of a commit (TimelineFileViewModel): kind letter, path, line stats. -->
         <DataTemplate x:Key="TimelineFileTemplate">
             <Grid Margin="0,1">
@@ -45,7 +118,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Event icon: circle color and glyph depend on the ActivityKind (commit, change, stash). -->
+        <!-- Event icon: circle color and glyph depend on the ActivityKind (commit, change, stash, reflog). -->
         <Style x:Key="EventKindCircle" TargetType="Border">
             <Setter Property="Width" Value="24" />
             <Setter Property="Height" Value="24" />
@@ -63,6 +136,13 @@
                     <Setter Property="Background" Value="{DynamicResource SystemFillColorNeutralBackgroundBrush}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
                 </DataTrigger>
+                <!-- Reflog: an accent ring instead of a filled circle, so branch activity reads lighter than commits. -->
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static domain:ActivityKind.Reflog}">
+                    <Setter Property="Background" Value="{DynamicResource SystemFillColorAttentionBackgroundBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                    <Setter Property="BorderThickness" Value="1.5" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -77,7 +157,32 @@
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static domain:ActivityKind.Stash}">
                     <Setter Property="Text" Value="&#xE7B8;" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static domain:ActivityKind.Reflog}">
+                    <Setter Property="Text" Value="&#xE8AB;" />
+                </DataTrigger>
             </Style.Triggers>
+        </Style>
+
+        <!--
+            Estimated work time ("~2h 15m"): a clock glyph and the text, both secondary. Used as
+            <Control Style="{StaticResource WorkTime}" /> in day and repository headers, with a TimelineDayViewModel
+            or TimelineRepositoryViewModel as data context; collapsed (margin included) when there is no estimate.
+        -->
+        <Style x:Key="WorkTime" TargetType="Control">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+            <Setter Property="Visibility" Value="{Binding HasWorkTime, Converter={StaticResource BoolToVisibility}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <TextBlock Text="&#xE823;" Style="{StaticResource IconText}" FontSize="11" Margin="0,1,4,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding WorkTimeText}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- A light-weight expander: a chevron and a caption, content below. -->
@@ -146,17 +251,21 @@
             </Grid>
         </DataTemplate>
 
-        <!-- A repository card within a day (TimelineRepositoryViewModel): header and its events. -->
+        <!-- A repository card within a day (TimelineRepositoryViewModel): header with actions, and its events. -->
         <DataTemplate x:Key="TimelineRepositoryTemplate">
-            <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="0">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="0" ContextMenu="{StaticResource RepositoryContextMenu}">
                 <StackPanel>
-                    <Border Padding="14,10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
-                            <TextBlock Text="&#xE8B7;" Style="{StaticResource IconText}" Margin="0,0,8,0"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Summary}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
-                        </StackPanel>
+                    <Border Padding="14,6" MinHeight="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                        <DockPanel>
+                            <Control DockPanel.Dock="Right" Template="{StaticResource RepositoryActions}" Focusable="False" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Path}">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource IconText}" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Summary}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
+                                <Control Style="{StaticResource WorkTime}" ToolTip="Estimated time in this repository on this day" />
+                            </StackPanel>
+                        </DockPanel>
                     </Border>
                     <ItemsControl ItemsSource="{Binding Events}" ItemTemplate="{StaticResource TimelineEventTemplate}" Margin="0,4,0,4" />
                 </StackPanel>
@@ -247,15 +356,18 @@
                 <ItemsControl Style="{StaticResource VirtualizedList}" ItemsSource="{Binding Overview.Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource Card}" Margin="0,0,8,8" ToolTip="{Binding Path}">
+                            <Border Style="{StaticResource Card}" Margin="0,0,8,8" ToolTip="{Binding Path}"
+                                    ContextMenu="{StaticResource RepositoryContextMenu}">
                                 <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" Text="{Binding LastActivityText}" Margin="8,0,0,0" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Control Grid.Column="1" Template="{StaticResource RepositoryActions}" Focusable="False" Margin="4,-4,0,-4" />
+                                        <TextBlock Grid.Column="2" Text="{Binding LastActivityText}" Margin="8,0,0,0" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" />
                                     </Grid>
                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                         <TextBlock Text="&#x2387;" FontFamily="Segoe UI Symbol" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"
@@ -288,47 +400,72 @@
 
             <!-- Timeline -->
             <DockPanel Grid.Column="2">
-                <StackPanel DockPanel.Dock="Top" Margin="2,0,0,10">
-                    <TextBlock Text="Timeline" Style="{StaticResource SectionHeader}" />
-                    <TextBlock Text="{Binding Timeline.Summary}" Style="{StaticResource SecondaryText}" />
-                </StackPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="2,0,8,10">
+                    <!-- Copy the shown (filtered) timeline as Markdown; the status ("Copied") fades out by itself. -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Timeline.CopyStatus}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Button Command="{Binding Timeline.CopyAsMarkdownCommand}" ToolTip="Copy the timeline as shown, for a standup or status note">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8C8;" Style="{StaticResource IconText}" Margin="0,0,8,0" />
+                                <TextBlock Text="Copy as Markdown" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Timeline" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding Timeline.Summary}" Style="{StaticResource SecondaryText}" />
+                    </StackPanel>
+                </DockPanel>
 
-                <!-- Filters -->
-                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10" Orientation="Horizontal">
-                    <CheckBox Content="Only mine" IsChecked="{Binding Timeline.OnlyMine}" VerticalAlignment="Center" Margin="0,0,16,0" />
-                    <ToggleButton Content="Commits" IsChecked="{Binding Timeline.ShowCommits}" Margin="0,0,4,0" />
-                    <ToggleButton Content="Changes" IsChecked="{Binding Timeline.ShowChanges}" Margin="0,0,4,0" />
-                    <ToggleButton Content="Stashes" IsChecked="{Binding Timeline.ShowStashes}" Margin="0,0,16,0" />
-                    <Grid Width="180" Margin="0,0,8,0">
-                        <TextBox x:Name="RepositoryFilterBox" Text="{Binding Timeline.RepositoryFilter, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
-                        <TextBlock Text="Filter repositories" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=RepositoryFilterBox}" Value="">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
-                    <Grid Width="260">
-                        <TextBox x:Name="SearchBox" Text="{Binding Timeline.SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
-                        <TextBlock Text="Search commits, files, branches" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
+                <!--
+                    Filters: owner and kinds in one group, repository, search text and (when the timeline mentions any)
+                    ticket in another. Each group moves to the next row as a whole, and wraps inside itself only when the
+                    column is too narrow even for the group alone.
+                -->
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4" Orientation="Horizontal">
+                    <WrapPanel Margin="0,0,16,0">
+                        <CheckBox Content="Only mine" IsChecked="{Binding Timeline.OnlyMine}" VerticalAlignment="Center" Margin="0,0,16,6" />
+                        <ToggleButton Content="Commits" IsChecked="{Binding Timeline.ShowCommits}" Margin="0,0,4,6" />
+                        <ToggleButton Content="Changes" IsChecked="{Binding Timeline.ShowChanges}" Margin="0,0,4,6" />
+                        <ToggleButton Content="Stashes" IsChecked="{Binding Timeline.ShowStashes}" Margin="0,0,4,6" />
+                        <ToggleButton Content="Branch activity" IsChecked="{Binding Timeline.ShowBranchActivity}" Margin="0,0,0,6"
+                                      ToolTip="Branch switches, rebases, amends, resets, merges, pulls and cherry-picks" />
+                    </WrapPanel>
+                    <WrapPanel>
+                        <Grid Width="180" Margin="0,0,8,6">
+                            <TextBox x:Name="RepositoryFilterBox" Text="{Binding Timeline.RepositoryFilter, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
+                            <TextBlock Text="Filter repositories" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=RepositoryFilterBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Grid Width="260" Margin="0,0,8,6">
+                            <TextBox x:Name="SearchBox" Text="{Binding Timeline.SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
+                            <TextBlock Text="Search commits, files, branches" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <ComboBox Width="170" Margin="0,0,0,6" ItemsSource="{Binding Timeline.TicketOptions}" DisplayMemberPath="Label"
+                                  SelectedItem="{Binding Timeline.SelectedTicket}" ToolTip="Show only the activity of one ticket"
+                                  Visibility="{Binding Timeline.HasTickets, Converter={StaticResource BoolToVisibility}}" />
+                    </WrapPanel>
                 </WrapPanel>
 
                 <!-- Failed repositories -->
@@ -357,10 +494,13 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="0,0,8,16">
-                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                    <WrapPanel Margin="2,0,0,8">
                                         <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="SemiBold" />
                                         <TextBlock Text="{Binding Summary}" Margin="12,0,0,0" VerticalAlignment="Bottom" Style="{StaticResource SecondaryText}" />
-                                    </StackPanel>
+                                        <!-- Estimated work time; the tooltip lists the sessions it was computed from. -->
+                                        <Control Style="{StaticResource WorkTime}" VerticalAlignment="Bottom"
+                                                 ToolTip="{Binding WorkTimeToolTip}" ToolTipService.ShowDuration="30000" />
+                                    </WrapPanel>
                                     <ItemsControl ItemsSource="{Binding Repositories}" ItemTemplate="{StaticResource TimelineRepositoryTemplate}" />
                                 </StackPanel>
                             </DataTemplate>

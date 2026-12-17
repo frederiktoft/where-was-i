@@ -45,6 +45,17 @@ public interface IGitHistoryReader
     Task<IReadOnlyList<Stash>> GetStashesAsync(RepositoryInfo repository, CancellationToken cancellationToken);
 }
 
+/// <summary>Port: reads what the user did locally from the HEAD reflog.</summary>
+public interface IReflogReader
+{
+    /// <summary>Reads HEAD reflog entries inside the range, leaving out plain commits (they are on the timeline already).</summary>
+    /// <param name="repository">The repository to read.</param>
+    /// <param name="range">Only entries whose time is inside this range are returned.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Entries newest first; one entry per rebase; empty for a repository without a reflog.</returns>
+    Task<IReadOnlyList<ReflogEntry>> GetReflogAsync(RepositoryInfo repository, DateRange range, CancellationToken cancellationToken);
+}
+
 /// <summary>Port: reads the user's configured git identity.</summary>
 public interface IGitIdentityReader
 {

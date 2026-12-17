@@ -5,7 +5,7 @@ namespace WhereWasI.Application.Tests;
 
 /// <summary>
 /// Builders for Application test data around a fixed scan time (2026-12-17 12:00 UTC): repositories, commits,
-/// working tree entries, snapshots and scan results. Defaults describe a clean repository with an origin remote.
+/// working tree entries, reflog entries, snapshots and scan results. Defaults describe a clean repository with an origin remote.
 /// </summary>
 internal static class TestData
 {
@@ -31,9 +31,13 @@ internal static class TestData
     public static WorkingTreeEntry Entry(string path, WorkingTreeArea area, DateTimeOffset? modified, FileChangeKind kind = FileChangeKind.Modified) =>
         new(path, area, kind, null, modified);
 
+    /// <summary>A HEAD reflog entry; the message defaults to a branch switch.</summary>
+    public static ReflogEntry Reflog(string sha, DateTimeOffset timestamp, ReflogAction action = ReflogAction.Checkout, string message = "checkout: moving from main to feature") =>
+        new(sha, timestamp, action, message);
+
     /// <summary>
-    /// A snapshot with everything optional: by default no commits or changes, branch <c>main</c> tracking
-    /// <c>origin/main</c> with nothing ahead, and an <c>origin</c> remote.
+    /// A snapshot with everything optional: by default no commits, changes or reflog entries, branch <c>main</c>
+    /// tracking <c>origin/main</c> with nothing ahead, and an <c>origin</c> remote.
     /// </summary>
     public static RepositorySnapshot Snapshot(
         RepositoryInfo repo,
@@ -44,7 +48,8 @@ internal static class TestData
         IReadOnlyList<string>? remotes = null,
         IReadOnlyList<Stash>? stashes = null,
         string? currentBranch = "main",
-        string? headSha = "abc") =>
+        string? headSha = "abc",
+        IReadOnlyList<ReflogEntry>? reflog = null) =>
         new(
             repo,
             new WorkingTreeStatus(currentBranch, headSha, entries ?? []),
@@ -52,7 +57,10 @@ internal static class TestData
             commits ?? [],
             unpushed ?? [],
             stashes ?? [],
-            ScannedAt);
+            ScannedAt)
+        {
+            Reflog = reflog ?? [],
+        };
 
     /// <summary>A scan result over <see cref="Week"/> with <see cref="Me"/> as the identity.</summary>
     public static ScanResult Scan(params RepositorySnapshot[] snapshots) =>

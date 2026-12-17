@@ -1,26 +1,33 @@
 using WhereWasI.Application.Abstractions;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
+using WhereWasI.Presentation.Launching;
 
 namespace WhereWasI.Presentation.Tests;
 
 /// <summary>
 /// Tests of <see cref="MainViewModel"/> with fake ports: startup, empty state, range changes, filters,
-/// saving settings and error reporting.
+/// saving settings, opening repositories and error reporting.
 /// </summary>
 public sealed class MainViewModelTests
 {
     /// <summary>Records the scans the view model starts; shared by the view models created in a test.</summary>
     private readonly FakeScanner _scanner = new();
 
-    /// <summary>Creates a view model over <paramref name="settings"/> with the fake scanner and the fixed test clock.</summary>
+    /// <summary>Records the folders the view model asks to open; never starts a program.</summary>
+    private readonly FakeFolderLauncher _launcher = new();
+
+    /// <summary>Receives what "Copy as Markdown" copies.</summary>
+    private readonly FakeClipboard _clipboard = new();
+
+    /// <summary>Creates a view model over <paramref name="settings"/> with the fake scanner, launcher and clipboard and the fixed test clock.</summary>
     /// <param name="settings">What the settings store loads.</param>
     /// <param name="store">The fake store, to inspect saves or inject load errors.</param>
     /// <param name="pickedFolder">What the folder picker returns; null simulates cancelling.</param>
     private MainViewModel Create(AppSettings settings, out FakeSettingsStore store, string? pickedFolder = null)
     {
         store = new FakeSettingsStore(settings);
-        return new MainViewModel(_scanner, store, new FakeFolderPicker(pickedFolder), TestData.Clock());
+        return new MainViewModel(_scanner, store, new FakeFolderPicker(pickedFolder), _launcher, _clipboard, TestData.Clock());
     }
 
     /// <summary>Default settings with one root folder, so the view model scans instead of showing the empty state.</summary>
@@ -179,6 +186,64 @@ public sealed class MainViewModelTests
 
         Assert.Equal(RangePreset.RecentDays, vm.SelectedPreset);
         Assert.Equal(3, _scanner.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Open_commands_pass_the_repository_path_and_the_configured_editor_to_the_launcher()
+    {
+        var vm = Create(WithRoots() with { EditorCommand = "notepad++" }, out _);
+        await vm.InitializeAsync();
+        var overviewPath = vm.Overview.Rows[0].Path;
+        var timelinePath = vm.Timeline.Days[0].Repositories[0].Path;
+
+        vm.OpenInEditorCommand.Execute(overviewPath);
+        vm.OpenInTerminalCommand.Execute(timelinePath);
+        vm.ShowInExplorerCommand.Execute(overviewPath);
+
+        Assert.Equal(
+            [$"editor: {overviewPath} (notepad++)", $"terminal: {timelinePath}", $"explorer: {overviewPath}"],
+            _launcher.Calls);
+        Assert.Null(vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Open_in_editor_uses_the_editor_from_newly_saved_settings()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+
+        vm.OpenInEditorCommand.Execute(TestData.Alpha.Path);
+        vm.OpenSettingsCommand.Execute(null);
+        vm.Settings.EditorCommand = @"C:\Tools\editor.exe";
+        await vm.Settings.SaveCommand.ExecuteAsync(null);
+        vm.OpenInEditorCommand.Execute(TestData.Alpha.Path);
+
+        Assert.Equal([$"editor: {TestData.Alpha.Path} (automatic)", $@"editor: {TestData.Alpha.Path} (C:\Tools\editor.exe)"], _launcher.Calls);
+    }
+
+    [Fact]
+    public async Task A_launch_failure_is_shown_in_the_error_banner_instead_of_thrown()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+        _launcher.Error = new FolderLaunchException("Visual Studio Code was not found on the PATH.");
+
+        vm.OpenInEditorCommand.Execute(TestData.Alpha.Path);
+
+        Assert.True(vm.HasError);
+        Assert.Equal("Visual Studio Code was not found on the PATH.", vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Open_commands_ignore_a_missing_path()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+
+        vm.OpenInEditorCommand.Execute(null);
+        vm.OpenInTerminalCommand.Execute(" ");
+
+        Assert.Empty(_launcher.Calls);
     }
 
     /// <summary>All events currently on the timeline, flattened across days and repositories.</summary>

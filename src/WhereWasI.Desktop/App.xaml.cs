@@ -6,6 +6,7 @@ using WhereWasI.Application;
 using WhereWasI.Infrastructure;
 using WhereWasI.Presentation;
 using WhereWasI.Presentation.Common;
+using WhereWasI.Presentation.Launching;
 
 namespace WhereWasI.Desktop;
 
@@ -50,6 +51,9 @@ public partial class App : System.Windows.Application
             .AddApplication()
             .AddInfrastructure()
             .AddSingleton<IFolderPicker, WpfFolderPicker>()
+            .AddSingleton<IClipboard, WpfClipboard>()
+            .AddSingleton(LaunchCommandResolver.ForCurrentProcess())
+            .AddSingleton<IFolderLauncher, ProcessFolderLauncher>()
             .AddSingleton<MainViewModel>()
             .AddSingleton<MainWindow>();
         _host = builder.Build();

@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WhereWasI.Application.Tests/WhereWasI.Application.Tests.csproj" />
+    <Project Path="tests/WhereWasI.Cli.Tests/WhereWasI.Cli.Tests.csproj" />
     <Project Path="tests/WhereWasI.Infrastructure.Tests/WhereWasI.Infrastructure.Tests.csproj" />
     <Project Path="tests/WhereWasI.Presentation.Tests/WhereWasI.Presentation.Tests.csproj" />
   </Folder>

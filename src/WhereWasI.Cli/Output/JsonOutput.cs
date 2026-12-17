@@ -26,5 +26,11 @@ internal static class JsonOutput
     /// <summary>Serializes <paramref name="document"/> and writes it to stdout followed by a newline.</summary>
     /// <typeparam name="T">The document type, e.g. <see cref="TimelineDocument"/> or <see cref="StatusDocument"/>.</typeparam>
     /// <param name="document">The CLI-owned DTO to write.</param>
-    public static void Write<T>(T document) => Console.Out.WriteLine(JsonSerializer.Serialize(document, Options));
+    public static void Write<T>(T document) => Console.Out.WriteLine(Serialize(document));
+
+    /// <summary>Serializes <paramref name="document"/> with the CLI's JSON settings, without writing it anywhere.</summary>
+    /// <typeparam name="T">The document type.</typeparam>
+    /// <param name="document">The CLI-owned DTO to serialize.</param>
+    /// <returns>The indented JSON text, without a trailing newline.</returns>
+    public static string Serialize<T>(T document) => JsonSerializer.Serialize(document, Options);
 }

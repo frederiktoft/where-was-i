@@ -29,4 +29,11 @@ public sealed record RepositorySnapshot(
     /// <returns>A snapshot with empty collections and <see cref="Error"/> set.</returns>
     public static RepositorySnapshot Failed(RepositoryInfo repository, DateTimeOffset scannedAt, string error) =>
         new(repository, new WorkingTreeStatus(null, null, []), new RepositoryRefs([], []), [], [], [], scannedAt, error);
+
+    /// <summary>
+    /// HEAD reflog entries inside the scanned range, newest first, without plain commits. Empty when the repository
+    /// has no reflog or the scan failed.
+    /// </summary>
+    /// <remarks>An init property rather than a constructor parameter, so snapshots built without it stay valid.</remarks>
+    public IReadOnlyList<ReflogEntry> Reflog { get; init; } = [];
 }

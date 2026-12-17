@@ -5,6 +5,7 @@ using WhereWasI.Application.Abstractions;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
 using WhereWasI.Presentation.Common;
+using WhereWasI.Presentation.Launching;
 using WhereWasI.Presentation.Overview;
 using WhereWasI.Presentation.Settings;
 using WhereWasI.Presentation.Timeline;
@@ -19,8 +20,8 @@ namespace WhereWasI.Presentation;
 /// <remarks>
 /// <para>
 /// This project deliberately has no WPF (or other UI framework) references: everything a view needs is
-/// exposed as bindable properties and commands, and the only UI service, <see cref="IFolderPicker"/>, is
-/// injected. Another XAML front end (Avalonia, MAUI) can bind to the same view models.
+/// exposed as bindable properties and commands, and the UI services (<see cref="IFolderPicker"/>,
+/// <see cref="IFolderLauncher"/> and <see cref="IClipboard"/>) are injected. Another XAML front end (Avalonia, MAUI) can bind to the same view models.
 /// </para>
 /// <para>
 /// All members are meant to be used from the UI thread. Scan progress is reported through a
@@ -35,6 +36,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Loads the settings at startup; also handed to <see cref="Settings"/> for saving.</summary>
     private readonly ISettingsStore _settingsStore;
+
+    /// <summary>Opens repository folders in the editor, a terminal or Explorer for the "open" commands.</summary>
+    private readonly IFolderLauncher _folderLauncher;
 
     /// <summary>Clock and local time zone for "today", date ranges and the last-scan time.</summary>
     private readonly TimeProvider _timeProvider;
@@ -61,13 +65,22 @@ public sealed partial class MainViewModel : ObservableObject
     /// <param name="scanner">Scans repositories for activity.</param>
     /// <param name="settingsStore">Loads and saves the settings.</param>
     /// <param name="folderPicker">Front-end folder dialog used by the settings page.</param>
+    /// <param name="folderLauncher">Front-end service that opens a repository folder in another program.</param>
+    /// <param name="clipboard">Front-end clipboard used by the timeline's "Copy as Markdown".</param>
     /// <param name="timeProvider">Clock and local time zone.</param>
-    public MainViewModel(IActivityScanner scanner, ISettingsStore settingsStore, IFolderPicker folderPicker, TimeProvider timeProvider)
+    public MainViewModel(
+        IActivityScanner scanner,
+        ISettingsStore settingsStore,
+        IFolderPicker folderPicker,
+        IFolderLauncher folderLauncher,
+        IClipboard clipboard,
+        TimeProvider timeProvider)
     {
         _scanner = scanner;
         _settingsStore = settingsStore;
+        _folderLauncher = folderLauncher;
         _timeProvider = timeProvider;
-        Timeline = new TimelineViewModel(timeProvider);
+        Timeline = new TimelineViewModel(timeProvider, clipboard);
         Overview = new OverviewViewModel(timeProvider);
         Settings = new SettingsViewModel(settingsStore, folderPicker, OnSettingsSavedAsync);
 
@@ -142,9 +155,10 @@ public sealed partial class MainViewModel : ObservableObject
     public partial string LastScannedText { get; private set; } = string.Empty;
 
     /// <summary>
-    /// A settings load failure or a failed scan, shown in the error banner; null when there is nothing to
-    /// report. Cleared when the next scan starts. Failures of single repositories are not errors here:
-    /// they are listed by <see cref="TimelineViewModel.FailedRepositories"/>.
+    /// A settings load failure, a failed scan or a folder that could not be opened, shown in the error
+    /// banner; null when there is nothing to report. Cleared when the next scan starts, except for an invalid ticket
+    /// pattern (<see cref="TimelineViewModel.TicketPatternError"/>), which stays until the settings are fixed.
+    /// Failures of single repositories are not errors here: they are listed by <see cref="TimelineViewModel.FailedRepositories"/>.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -229,6 +243,45 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CloseSettings() => IsSettingsOpen = false;
 
+    /// <summary>
+    /// Backs <c>OpenInEditorCommand</c>: opens a repository folder in the configured editor
+    /// (<see cref="AppSettings.EditorCommand"/>, Visual Studio Code by default).
+    /// </summary>
+    /// <param name="folder">Full path of the repository; the command parameter. Ignored when blank.</param>
+    [RelayCommand]
+    private void OpenInEditor(string? folder) => Launch(folder, f => _folderLauncher.OpenInEditor(f, _settings.EditorCommand));
+
+    /// <summary>Backs <c>OpenInTerminalCommand</c>: opens a terminal in a repository folder.</summary>
+    /// <param name="folder">Full path of the repository; the command parameter. Ignored when blank.</param>
+    [RelayCommand]
+    private void OpenInTerminal(string? folder) => Launch(folder, _folderLauncher.OpenInTerminal);
+
+    /// <summary>Backs <c>ShowInExplorerCommand</c>: shows a repository folder in Explorer.</summary>
+    /// <param name="folder">Full path of the repository; the command parameter. Ignored when blank.</param>
+    [RelayCommand]
+    private void ShowInExplorer(string? folder) => Launch(folder, _folderLauncher.ShowInExplorer);
+
+    /// <summary>
+    /// Runs one of the "open folder" actions, reporting a <see cref="FolderLaunchException"/> (e.g. the
+    /// editor is not installed) in <see cref="ErrorMessage"/> instead of letting it reach the UI.
+    /// </summary>
+    private void Launch(string? folder, Action<string> open)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return;
+        }
+
+        try
+        {
+            open(folder);
+        }
+        catch (FolderLaunchException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
     /// <summary>Rescans when the user picks another range preset.</summary>
     partial void OnSelectedPresetChanged(RangePreset value) => RescanForNewRange();
 
@@ -282,8 +335,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Updates everything derived from <see cref="_settings"/>: the range options (keeping the selected
-    /// preset when it is still offered, otherwise falling back to <see cref="RangePreset.RecentDays"/>)
-    /// and the empty state.
+    /// preset when it is still offered, otherwise falling back to <see cref="RangePreset.RecentDays"/>),
+    /// the empty state, and the timeline's session gap and ticket pattern.
     /// </summary>
     private void ApplySettings()
     {
@@ -291,6 +344,7 @@ public sealed partial class MainViewModel : ObservableObject
         RangeOptions = RangePresets.Options(_settings.DefaultDays);
         SelectedPreset = RangeOptions.Any(o => o.Preset == preset) ? preset : RangePreset.RecentDays;
         IsEmptyState = _settings.RootFolders.Count == 0;
+        Timeline.Configure(_settings.SessionGapMinutes, _settings.TicketPattern);
     }
 
     /// <summary>Scans with the current settings and range. Starting a new scan cancels a running one.</summary>
@@ -312,7 +366,7 @@ public sealed partial class MainViewModel : ObservableObject
         using var cts = new CancellationTokenSource();
         _scanCts = cts;
         IsBusy = true;
-        ErrorMessage = null;
+        ErrorMessage = Timeline.TicketPatternError;
         ProgressCompleted = 0;
         ProgressTotal = 0;
         ProgressText = "Looking for repositories…";

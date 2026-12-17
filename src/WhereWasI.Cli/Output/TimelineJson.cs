@@ -12,9 +12,9 @@ namespace WhereWasI.Cli.Output;
 /// <param name="Identity">The e-mail addresses that count as "you".</param>
 /// <param name="OnlyMine">
 /// True when only commits authored by one of <see cref="IdentityDto.Emails"/> are listed; false with
-/// <c>--all-authors</c>. Uncommitted changes and stashes are always listed.
+/// <c>--all-authors</c>. Uncommitted changes, stashes and reflog entries are always listed.
 /// </param>
-/// <param name="Filters">The filters applied (<c>--kind</c>, <c>--repo</c>, <c>--search</c>); omitted when none.</param>
+/// <param name="Filters">The filters applied (<c>--kind</c>, <c>--repo</c>, <c>--search</c>, <c>--ticket</c>); omitted when none.</param>
 /// <param name="Days">Local days with activity, newest first. Days without activity are omitted.</param>
 /// <param name="Errors">Repositories that could not be scanned; their activity is missing from <paramref name="Days"/>.</param>
 internal sealed record TimelineDocument(
@@ -41,13 +41,17 @@ internal sealed record RangeDto(DateTimeOffset From, DateTimeOffset To);
 internal sealed record IdentityDto(IReadOnlyList<string> Emails);
 
 /// <summary>Filters that narrowed the timeline; each is omitted when not used.</summary>
-/// <param name="Kinds">Event kinds included (<c>commit</c>, <c>change</c>, <c>stash</c>), sorted.</param>
+/// <param name="Kinds">Event kinds included (<c>commit</c>, <c>change</c>, <c>stash</c>, <c>reflog</c>), sorted.</param>
 /// <param name="Repository">Only repositories whose name contains this text (case-insensitive).</param>
 /// <param name="Search">
-/// Only events whose commit subject, file path, branch or stash message contains this text (case-insensitive),
-/// or commits whose hash starts with it.
+/// Only events whose commit subject, file path, branch, stash message or reflog message contains this text
+/// (case-insensitive), or commits and reflog entries whose hash starts with it.
 /// </param>
-internal sealed record FiltersDto(IReadOnlyList<string>? Kinds, string? Repository, string? Search);
+/// <param name="Ticket">
+/// Only events that mention this ticket ID, in upper case (matched case-insensitively): in a commit's subject or
+/// branch, a stash's message or branch, a reflog message, or the current branch for uncommitted changes.
+/// </param>
+internal sealed record FiltersDto(IReadOnlyList<string>? Kinds, string? Repository, string? Search, string? Ticket);
 
 /// <summary>All activity on one local calendar day.</summary>
 /// <param name="Date">The day, <c>yyyy-MM-dd</c>.</param>
@@ -63,13 +67,15 @@ internal sealed record RepositoryEventsDto(string Name, string Path, IReadOnlyLi
 
 /// <summary>
 /// One timeline event. The <c>type</c> property says which kind: <c>commit</c> (<see cref="CommitEventDto"/>),
-/// <c>change</c> (<see cref="ChangeEventDto"/>) or <c>stash</c> (<see cref="StashEventDto"/>).
+/// <c>change</c> (<see cref="ChangeEventDto"/>), <c>stash</c> (<see cref="StashEventDto"/>) or <c>reflog</c>
+/// (<see cref="ReflogEventDto"/>).
 /// </summary>
 /// <param name="Timestamp">When it happened; local time with UTC offset. Written first after <c>type</c>.</param>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(CommitEventDto), "commit")]
 [JsonDerivedType(typeof(ChangeEventDto), "change")]
 [JsonDerivedType(typeof(StashEventDto), "stash")]
+[JsonDerivedType(typeof(ReflogEventDto), "reflog")]
 internal abstract record EventDto([property: JsonPropertyOrder(-1)] DateTimeOffset Timestamp);
 
 /// <summary>A commit (<c>type</c> = <c>commit</c>).</summary>
@@ -138,6 +144,21 @@ internal sealed record ChangeEventDto(
 /// <param name="Branch">Branch the stash was made on; omitted when unknown.</param>
 internal sealed record StashEventDto(DateTimeOffset Timestamp, string Ref, string Message, string? Branch) : EventDto(Timestamp);
 
+/// <summary>
+/// Something you did locally that moved HEAD, from the repository's reflog (<c>type</c> = <c>reflog</c>). Always
+/// yours, because the reflog is local. Plain commits are not listed (they are <c>commit</c> events), a rebase appears
+/// once, and an amend, cherry-pick or merge commit that is already listed as a <c>commit</c> event is left out.
+/// </summary>
+/// <param name="Timestamp">When the action happened; local time with UTC offset.</param>
+/// <param name="Action">
+/// What happened, as a camelCase string: <c>checkout</c> (branch switch or detached checkout), <c>reset</c>,
+/// <c>rebase</c>, <c>amend</c>, <c>merge</c>, <c>pull</c> or <c>cherryPick</c>.
+/// </param>
+/// <param name="Sha">Full hash of the commit HEAD pointed to after the action.</param>
+/// <param name="ShortSha">Abbreviated <paramref name="Sha"/>.</param>
+/// <param name="Message">The reflog message as git wrote it, e.g. <c>checkout: moving from main to feature/x</c>.</param>
+internal sealed record ReflogEventDto(DateTimeOffset Timestamp, ReflogAction Action, string Sha, string ShortSha, string Message) : EventDto(Timestamp);
+
 /// <summary>A repository that could not be scanned.</summary>
 /// <param name="Repository">Display name of the repository.</param>
 /// <param name="Path">Full path of the repository's working tree.</param>
@@ -156,9 +177,10 @@ internal static class TimelineJson
     /// <param name="timeline">The filtered timeline to write.</param>
     /// <param name="scan">The scan the timeline was built from; supplies generation time, identity and scan errors.</param>
     /// <param name="query">The filters used to build <paramref name="timeline"/>, echoed in the document.</param>
+    /// <param name="ticket">The <c>--ticket</c> filter applied after building, echoed in the document; null when none.</param>
     /// <param name="timeZone">Time zone for all timestamps in the document (the local zone).</param>
     /// <exception cref="InvalidOperationException">An event type without a DTO mapping (a programming error).</exception>
-    public static TimelineDocument Map(Timeline timeline, ScanResult scan, TimelineQuery query, TimeZoneInfo timeZone)
+    public static TimelineDocument Map(Timeline timeline, ScanResult scan, TimelineQuery query, string? ticket, TimeZoneInfo timeZone)
     {
         DateTimeOffset Local(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, timeZone);
 
@@ -180,17 +202,23 @@ internal static class TimelineJson
                 Local(w.Timestamp), w.TimestampIsApproximate, w.Entry.Area, w.Entry.Kind, w.Entry.Path, w.Entry.OldPath),
             StashEvent s => new StashEventDto(
                 Local(s.Timestamp), $"stash@{{{s.Stash.Index}}}", s.Stash.Message, s.Stash.Branch),
+            ReflogEvent r => new ReflogEventDto(
+                Local(r.Timestamp), r.Entry.Action, r.Entry.Sha, r.Entry.ShortSha, r.Entry.Message),
             _ => throw new InvalidOperationException($"Unknown event type {activity.GetType().Name}."),
         };
 
-        var hasFilters = query.Kinds is not null || query.RepositoryFilter is not null || query.SearchText is not null;
+        var hasFilters = query.Kinds is not null || query.RepositoryFilter is not null || query.SearchText is not null || ticket is not null;
         return new TimelineDocument(
             Local(scan.ScannedAt),
             new RangeDto(Local(timeline.Range.From), Local(timeline.Range.To)),
             new IdentityDto([.. scan.Identity.Emails.Order(StringComparer.OrdinalIgnoreCase)]),
             query.OnlyMine,
             hasFilters
-                ? new FiltersDto(query.Kinds?.Select(k => TimelineCommand.KindNames.First(n => n.Value == k).Key).Order().ToArray(), query.RepositoryFilter, query.SearchText)
+                ? new FiltersDto(
+                    query.Kinds?.Select(k => TimelineCommand.KindNames.First(n => n.Value == k).Key).Order().ToArray(),
+                    query.RepositoryFilter,
+                    query.SearchText,
+                    ticket)
                 : null,
             [.. timeline.Days.Select(day => new DayDto(
                 day.Date,

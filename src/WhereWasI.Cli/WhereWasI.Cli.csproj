@@ -4,6 +4,9 @@
     <AssemblyName>wherewasi</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="WhereWasI.Cli.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\WhereWasI.Application\WhereWasI.Application.csproj" />
     <ProjectReference Include="..\WhereWasI.Infrastructure\WhereWasI.Infrastructure.csproj" />
   </ItemGroup>

@@ -29,6 +29,9 @@ public abstract class GitIntegrationTestBase : IDisposable
     /// <summary>The branch reader under test.</summary>
     internal GitBranchReader Branches { get; } = new();
 
+    /// <summary>The reflog reader under test.</summary>
+    internal GitReflogReader Reflog { get; } = new();
+
     /// <summary>Deletes the test's repositories.</summary>
     public void Dispose()
     {
@@ -113,6 +116,7 @@ public sealed class GitHistoryIntegrationTests : GitIntegrationTestBase
         Assert.Empty(await History.GetCommitsAsync(repo.Info, range, CancellationToken.None));
         Assert.Empty(await History.GetUnpushedCommitsAsync(repo.Info, CancellationToken.None));
         Assert.Empty(await History.GetStashesAsync(repo.Info, CancellationToken.None));
+        Assert.Empty(await Reflog.GetReflogAsync(repo.Info, range, CancellationToken.None));
         var refs = await Branches.GetRefsAsync(repo.Info, CancellationToken.None);
         Assert.Empty(refs.Branches);
         Assert.Empty(refs.Remotes);
@@ -120,6 +124,80 @@ public sealed class GitHistoryIntegrationTests : GitIntegrationTestBase
         Assert.Null(status.HeadSha);
         Assert.Null(status.CurrentBranch);
         Assert.Equal("draft.txt", Assert.Single(status.Entries).Path);
+    }
+}
+
+/// <summary>
+/// Integration tests for <see cref="GitReflogReader"/>: which actions are kept, reflog times rather than commit dates,
+/// and range filtering.
+/// </summary>
+public sealed class GitReflogIntegrationTests : GitIntegrationTestBase
+{
+    /// <summary>A range covering <see cref="GitIntegrationTestBase.Day1"/> and <see cref="GitIntegrationTestBase.Day2"/> but not <see cref="GitIntegrationTestBase.Later"/>.</summary>
+    private static readonly DateRange Days = new(new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 12, 0, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task Checkout_reset_and_amend_are_listed_newest_first_with_reflog_time()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.CommitAll("one", Day1.AddDays(-5));
+        var two = repo.CommitAll("two", Day1.AddDays(-5));
+        repo.GitAt(Day1, "checkout", "-q", "-b", "feature");
+        repo.GitAt(Day1.AddHours(1), "checkout", "-q", "feature");
+        repo.GitAt(Day1.AddHours(2), "reset", "-q", "--hard", "HEAD~1");
+        repo.GitAt(Day2, "commit", "-q", "--amend", "--allow-empty", "-m", "one amended");
+        var amended = repo.Git("rev-parse", "HEAD").Trim();
+
+        var entries = await Reflog.GetReflogAsync(repo.Info, new DateRange(Day1.AddDays(-10), Later), CancellationToken.None);
+
+        Assert.Equal(
+            [
+                new ReflogEntry(amended, Day2, ReflogAction.Amend, "commit (amend): one amended"),
+                new ReflogEntry(repo.Git("rev-parse", "HEAD@{1}").Trim(), Day1.AddHours(2), ReflogAction.Reset, "reset: moving to HEAD~1"),
+                new ReflogEntry(two, Day1, ReflogAction.Checkout, "checkout: moving from main to feature"),
+            ],
+            entries);
+    }
+
+    [Fact]
+    public async Task A_rebase_is_one_entry_and_plain_commits_are_left_out()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.CommitAll("base", Day1);
+        repo.GitAt(Day1, "checkout", "-q", "-b", "feature");
+        repo.Write("f1.txt", "1\n");
+        repo.CommitAll("feature one", Day1);
+        repo.Write("f2.txt", "2\n");
+        repo.CommitAll("feature two", Day1);
+        repo.GitAt(Day1, "checkout", "-q", "main");
+        repo.Write("m.txt", "m\n");
+        repo.CommitAll("main work", Day1);
+        repo.GitAt(Day1, "checkout", "-q", "feature");
+        repo.GitAt(Day2, "rebase", "-q", "main");
+
+        var entries = await Reflog.GetReflogAsync(repo.Info, Days, CancellationToken.None);
+
+        Assert.Equal(
+            [ReflogAction.Rebase, ReflogAction.Checkout, ReflogAction.Checkout, ReflogAction.Checkout],
+            entries.Select(e => e.Action));
+        var rebase = entries[0];
+        Assert.Equal(Day2, rebase.Timestamp);
+        Assert.Equal("rebase (finish): returning to refs/heads/feature", rebase.Message);
+        Assert.Equal(repo.Git("rev-parse", "HEAD").Trim(), rebase.Sha);
+    }
+
+    [Fact]
+    public async Task Entries_outside_the_range_are_left_out()
+    {
+        var repo = TestRepo.Init(Temp.Combine("repo"));
+        repo.CommitAll("one", Day1);
+        repo.GitAt(Day1.AddDays(-5), "checkout", "-q", "-b", "before");
+        repo.GitAt(Day2, "checkout", "-q", "-b", "inside");
+        repo.GitAt(Later, "checkout", "-q", "-b", "after");
+
+        var entries = await Reflog.GetReflogAsync(repo.Info, Days, CancellationToken.None);
+
+        Assert.Equal("checkout: moving from before to inside", Assert.Single(entries).Message);
     }
 }
 

@@ -1,6 +1,7 @@
 <!--
-    Settings page, bound to SettingsViewModel: root folders, additional e-mails, default range and
-    search depth. Edits apply only on Save; Cancel runs the window's CloseSettingsCommand.
+    Settings page, bound to SettingsViewModel: root folders, additional e-mails, default range, search
+    depth, session gap, editor command and ticket pattern. Edits apply only on Save; Cancel runs the
+    window's CloseSettingsCommand.
 -->
 <UserControl x:Class="WhereWasI.Desktop.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -47,9 +48,11 @@
                 <Button Grid.Row="1" Grid.Column="1" Content="Remove" Command="{Binding RemoveEmailCommand}" VerticalAlignment="Top" Margin="8,8,0,0" MinWidth="110" />
             </Grid>
 
-            <!-- Default range and search depth (clamped on save) -->
+            <!-- Default range, search depth and session gap (clamped on save) -->
             <Grid Margin="0,20,0,0">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="*" />
@@ -62,7 +65,25 @@
                     <TextBlock Text="Search depth (folder levels)" Style="{StaticResource SectionHeader}" FontSize="14" />
                     <TextBox Text="{Binding DiscoveryMaxDepth}" Margin="0,8,0,0" />
                 </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="Session gap (minutes)" Style="{StaticResource SectionHeader}" FontSize="14" />
+                    <TextBox Text="{Binding SessionGapMinutes}" Margin="0,8,0,0" />
+                </StackPanel>
             </Grid>
+
+            <!-- Editor command (empty = Visual Studio Code) -->
+            <TextBlock Text="Editor" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
+            <TextBlock Text="Program that opens a repository, given its folder: a name on the PATH or a full path. Leave empty to use Visual Studio Code."
+                       Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,8" />
+            <TextBox Text="{Binding EditorCommand, UpdateSourceTrigger=PropertyChanged}" />
+
+            <!-- Ticket pattern (empty = built-in), validated on save -->
+            <TextBlock Text="Ticket pattern" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
+            <TextBlock Text="Regular expression that finds ticket IDs in branch names and commit messages. Leave empty for IDs like ABC-123."
+                       Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,8" />
+            <TextBox Text="{Binding TicketPattern, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas" />
+            <TextBlock Text="{Binding TicketPatternError}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Visibility="{Binding HasTicketPatternError, Converter={StaticResource BoolToVisibility}}" />
 
             <!-- Save error -->
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,16,0,0"

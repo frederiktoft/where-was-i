@@ -25,6 +25,23 @@ public sealed record AppSettings
 
     /// <summary>How many repositories to scan at once; each scan runs a handful of git processes in sequence.</summary>
     public int MaxParallelism { get; init; } = Math.Max(2, Environment.ProcessorCount / 2);
+
+    /// <summary>
+    /// Longest pause, in minutes, between two events of the same work session; a longer pause starts a new session.
+    /// </summary>
+    public int SessionGapMinutes { get; init; } = 30;
+
+    /// <summary>
+    /// Regular expression that finds ticket IDs in branch names and commit messages; null uses the built-in pattern
+    /// for IDs like <c>ABC-123</c>.
+    /// </summary>
+    public string? TicketPattern { get; init; }
+
+    /// <summary>
+    /// Program that opens a repository folder for editing, given the folder as its only argument (e.g. <c>code</c>
+    /// or a full path to an editor); null uses Visual Studio Code when it is on the PATH.
+    /// </summary>
+    public string? EditorCommand { get; init; }
 }
 
 /// <summary>Port: loads and saves <see cref="AppSettings"/>.</summary>

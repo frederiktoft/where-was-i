@@ -28,7 +28,7 @@ internal static class TimelineTextRenderer
     /// <param name="range">The half-open range to describe.</param>
     /// <param name="timeZone">Time zone for the displayed dates and times.</param>
     /// <returns>The text; times are only shown for an end that is not at midnight.</returns>
-    private static string RangeText(DateRange range, TimeZoneInfo timeZone)
+    internal static string RangeText(DateRange range, TimeZoneInfo timeZone)
     {
         var from = TimeZoneInfo.ConvertTime(range.From, timeZone);
         var to = TimeZoneInfo.ConvertTime(range.To, timeZone);
@@ -45,13 +45,13 @@ internal static class TimelineTextRenderer
     }
 
     /// <summary>Writes the timeline to the console.</summary>
+    /// <param name="console">Where to write: <see cref="AnsiConsole.Console"/>, or a string-backed console in tests.</param>
     /// <param name="timeline">The filtered timeline to write.</param>
     /// <param name="scan">The scan the timeline was built from; supplies identity, repository count and scan errors.</param>
     /// <param name="query">The filters used; decides whether the header says "commits by" you or all authors.</param>
     /// <param name="timeZone">Time zone for displayed times (the local zone).</param>
-    public static void Render(Timeline timeline, ScanResult scan, TimelineQuery query, TimeZoneInfo timeZone)
+    public static void Render(IAnsiConsole console, Timeline timeline, ScanResult scan, TimelineQuery query, TimeZoneInfo timeZone)
     {
-        var console = AnsiConsole.Console;
         var who = query.OnlyMine
             ? $"commits by {(scan.Identity.Emails.Count == 0 ? "(no e-mail configured)" : string.Join(", ", scan.Identity.Emails))}"
             : "commits by all authors";
@@ -103,7 +103,7 @@ internal static class TimelineTextRenderer
     }
 
     /// <summary>
-    /// Formats one event as a markup line: time, a colored symbol (● commit, ± change, ≡ stash) and details.
+    /// Formats one event as a markup line: time, a colored symbol (● commit, ± change, ≡ stash, ↪ reflog) and details.
     /// A <c>~</c> before the time marks an approximate timestamp; otherwise a space keeps the columns aligned.
     /// </summary>
     /// <param name="activity">The event to describe.</param>
@@ -116,6 +116,7 @@ internal static class TimelineTextRenderer
             + Markup.Escape(w.Entry.OldPath is null ? w.Entry.Path : $"{w.Entry.OldPath} -> {w.Entry.Path}"),
         StashEvent s =>
             $" {time} [magenta]≡[/] [magenta]stash@{{{s.Stash.Index}}}[/] {Markup.Escape(s.Stash.Message)}",
+        ReflogEvent r => $" {time} [blue]↪[/] {DescribeReflog(r.Entry)}",
         _ => $" {time} {Markup.Escape(activity.ToString())}",
     };
 
@@ -136,6 +137,15 @@ internal static class TimelineTextRenderer
         return $" {time} [green]●[/] [dim]{c.Commit.ShortSha}[/] {Markup.Escape(c.Commit.Subject)}{branch}{unpushed} {stats}";
     }
 
+    /// <summary>Reflog wording as markup: hashes dimmed and branch names blue, as in commit lines; git's text escaped.</summary>
+    private static readonly ReflogFormat ReflogMarkup =
+        new(name => $"[blue]{Markup.Escape(name)}[/]", sha => $"[dim]{Markup.Escape(sha)}[/]", text => Markup.Escape(ReflogDescriber.SingleLine(text)));
+
+    /// <summary>Describes a reflog entry as markup, in the shared wording of <see cref="ReflogDescriber"/>.</summary>
+    /// <param name="entry">The reflog entry.</param>
+    /// <returns>The escaped markup, without time and symbol.</returns>
+    internal static string DescribeReflog(ReflogEntry entry) => ReflogDescriber.Describe(entry, ReflogMarkup);
+
     /// <summary>The working tree area as a lowercase word, e.g. "staged".</summary>
     private static string Area(WorkingTreeArea area) => area.ToString().ToLowerInvariant();
 
@@ -144,4 +154,5 @@ internal static class TimelineTextRenderer
 
     /// <summary>Formats an interpolated string with the invariant culture, so dates and numbers do not depend on the OS locale.</summary>
     private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
+
 }

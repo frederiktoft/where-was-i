@@ -1,8 +1,13 @@
 # Where was I?
 
 Scans folders full of git repositories and shows what you have been working on: a timeline of your
-commits, uncommitted (staged, unstaged, untracked) changes and stashes, plus an overview of work that
-is not safe yet (unpushed commits, branches without upstream, deleted upstreams, missing remotes).
+commits, uncommitted (staged, unstaged, untracked) changes, stashes and branch activity from the reflog
+(switches, rebases, amends, resets, merges, pulls, cherry-picks), plus an overview of work that is not
+safe yet (unpushed commits, branches without upstream, deleted upstreams, missing remotes).
+
+It also estimates time spent per repository and day, groups activity by ticket IDs such as `ABC-123`,
+exports the timeline as Markdown for standups, and opens a repository in your editor, a terminal or
+Explorer.
 
 It only reads. It never fetches, and runs git with `GIT_OPTIONAL_LOCKS=0` so scanning does not touch
 your repositories' index.
@@ -31,14 +36,21 @@ dotnet test WhereWasI.slnx
 
 | Command | Purpose |
 |---|---|
-| `wherewasi timeline` | What you worked on, day by day. Options: `--root`, `--since 7d\|12h\|2w\|today\|yesterday\|2026-12-01`, `--until`, `--all-authors`, `--repo`, `--search`, `--kind commit\|change\|stash`, `--email`, `--format text\|json`. |
+| `wherewasi timeline` | What you worked on, day by day. Options: `--root`, `--since 7d\|12h\|2w\|today\|yesterday\|2026-12-01`, `--until`, `--all-authors`, `--repo`, `--search`, `--kind commit\|change\|stash\|reflog`, `--ticket ABC-123`, `--email`, `--format text\|json\|markdown`. |
+| `wherewasi sessions` | Estimated time per day and repository, for timesheets. Same period, root, repository and e-mail options as `timeline`; `--format text\|json`. |
+| `wherewasi tickets` | Ticket IDs found in branch names and commit messages, with activity per ticket. `--format text\|json`. |
 | `wherewasi status` | Current state of each repository and what is not safe yet. |
-| `wherewasi config show\|add-root\|remove-root\|add-email\|remove-email` | Edit the saved settings. |
+| `wherewasi config show\|add-root\|remove-root\|add-email\|remove-email\|set-session-gap\|set-ticket-pattern\|clear-ticket-pattern\|set-editor\|clear-editor` | Edit the saved settings. |
 
-All commands accept `--settings <path>`. `--format json` writes only JSON to stdout.
+All commands accept `--settings <path>`. `--format json` writes only JSON to stdout, and
+`--format markdown` gives a summary ready to paste into a standup.
+
+If the built-in ticket pattern picks up things that are not tickets (version numbers in branch names,
+for example), set your own: `wherewasi config set-ticket-pattern "(ABC|XYZ)-\d+"`.
 
 Settings are stored in `%APPDATA%\WhereWasI\settings.json` (root folders, extra e-mail addresses that
-count as "you", discovery depth, excluded folder names, default number of days).
+count as "you", discovery depth, excluded folder names, default number of days, work session gap,
+ticket pattern, editor command).
 
 ## Architecture
 
@@ -58,10 +70,10 @@ replaceable.
 
 | Project | Responsibility |
 |---|---|
-| `WhereWasI.Domain` | Immutable records: repositories, commits, working tree entries, branches, stashes, timeline, overview. No dependencies. |
-| `WhereWasI.Application` | Ports (`IRepositoryDiscovery`, `IWorkingTreeReader`, `IBranchReader`, `IGitHistoryReader`, `IGitIdentityReader`, `ISettingsStore`) and use cases: `IActivityScanner` (parallel scan, per-repository error isolation), `TimelineBuilder`, `RepositoryOverviewBuilder`. |
+| `WhereWasI.Domain` | Immutable records: repositories, commits, working tree entries, branches, stashes, reflog entries, timeline, overview. No dependencies. |
+| `WhereWasI.Application` | Ports (`IRepositoryDiscovery`, `IWorkingTreeReader`, `IBranchReader`, `IGitHistoryReader`, `IReflogReader`, `IGitIdentityReader`, `ISettingsStore`) and use cases: `IActivityScanner` (parallel scan, per-repository error isolation), `TimelineBuilder`, `RepositoryOverviewBuilder`, `WorkSessionEstimator`, `TicketGrouper`, `MarkdownExporter`. |
 | `WhereWasI.Infrastructure` | Adapters: runs the `git` command line and parses its machine-readable output, discovers repositories on disk, stores settings as JSON. |
-| `WhereWasI.Presentation` | MVVM view models (CommunityToolkit.Mvvm). No WPF references, so another XAML front end (Avalonia, MAUI) could reuse them. |
+| `WhereWasI.Presentation` | MVVM view models (CommunityToolkit.Mvvm). No WPF references, so another XAML front end (Avalonia, MAUI) could reuse them; UI services (folder picker, clipboard, launching an editor or terminal) are ports. |
 | `WhereWasI.Desktop` | WPF views and composition root (Generic Host). |
 | `WhereWasI.Cli` | Command-line host. `--format json` is meant for scripts and LLM tooling. |
 
@@ -76,3 +88,11 @@ Design decisions:
   modification time of their nearest existing parent folder (flagged as approximate).
 - **Only your commits by default**: e-mails from `git config user.email` (global and per repository)
   plus any configured extra addresses.
+- **Reflog entries are always yours** (the reflog is local). Plain commits are left out of them, a
+  rebase shows once, and an amend, cherry-pick or merge commit already on the timeline is not repeated.
+- **Work time is an estimate**: events no more than the session gap apart (30 minutes by default) form a
+  session, and each session counts 15 extra minutes before its first event. Only your own activity
+  counts; files with approximate times do not.
+- **Ticket IDs** are found in branch names (ignoring case) and commit messages (upper case only, so
+  prose like `covid-19` does not match). Common non-tickets such as `UTF-8` and `SHA-256` are ignored.
+  A custom regular expression can replace the built-in pattern.

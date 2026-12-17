@@ -16,6 +16,7 @@ namespace WhereWasI.Application.Scanning;
 /// <param name="workingTreeReader">Reads uncommitted changes.</param>
 /// <param name="branchReader">Reads branches, tracking state and remotes.</param>
 /// <param name="historyReader">Reads commits, unpushed commits and stashes.</param>
+/// <param name="reflogReader">Reads branch switches, rebases and other HEAD reflog entries.</param>
 /// <param name="identityReader">Reads the e-mails configured in git.</param>
 /// <param name="timeProvider">Supplies the scan time.</param>
 internal sealed class ActivityScanner(
@@ -23,6 +24,7 @@ internal sealed class ActivityScanner(
     IWorkingTreeReader workingTreeReader,
     IBranchReader branchReader,
     IGitHistoryReader historyReader,
+    IReflogReader reflogReader,
     IGitIdentityReader identityReader,
     TimeProvider timeProvider) : IActivityScanner
 {
@@ -64,7 +66,7 @@ internal sealed class ActivityScanner(
 
     /// <summary>Reads one repository into a snapshot, turning any failure other than cancellation into a failed snapshot.</summary>
     /// <param name="repository">The repository to read.</param>
-    /// <param name="range">The period to read commits for.</param>
+    /// <param name="range">The period to read commits and reflog entries for.</param>
     /// <param name="scannedAt">The scan time, stored on the snapshot.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
     /// <returns>The snapshot, or a failed snapshot carrying the error message.</returns>
@@ -81,8 +83,9 @@ internal sealed class ActivityScanner(
                 ? await historyReader.GetUnpushedCommitsAsync(repository, cancellationToken)
                 : [];
             var stashes = await historyReader.GetStashesAsync(repository, cancellationToken);
+            var reflog = await reflogReader.GetReflogAsync(repository, range, cancellationToken);
 
-            return new RepositorySnapshot(repository, workingTree, refs, commits, unpushed, stashes, scannedAt);
+            return new RepositorySnapshot(repository, workingTree, refs, commits, unpushed, stashes, scannedAt) { Reflog = reflog };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

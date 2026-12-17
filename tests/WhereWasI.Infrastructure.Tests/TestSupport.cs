@@ -110,6 +110,13 @@ internal sealed class TestRepo
     /// <returns>The command's standard output.</returns>
     public string Git(params string[] arguments) => Run(arguments, null, null);
 
+    /// <summary>
+    /// Runs an isolated git command in the repository with author and committer date <paramref name="date"/>; the
+    /// committer date is also the time git writes into reflog entries.
+    /// </summary>
+    /// <returns>The command's standard output.</returns>
+    public string GitAt(DateTimeOffset date, params string[] arguments) => Run(arguments, date, date);
+
     /// <summary>Runs git in the repository with isolated configuration, a fixed identity and the given dates.</summary>
     /// <returns>The command's standard output.</returns>
     /// <exception cref="InvalidOperationException">git exited with a non-zero code; the message has its error output.</exception>

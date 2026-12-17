@@ -8,7 +8,7 @@ namespace WhereWasI.Application.Tests;
 
 /// <summary>
 /// Tests for <see cref="ActivityScanner"/>: ordering, per-repository error isolation, when unpushed commits are
-/// read, identity merging and progress reporting. Git is replaced by <see cref="FakeGit"/>.
+/// read, reflog reading, identity merging and progress reporting. Git is replaced by <see cref="FakeGit"/>.
 /// </summary>
 public sealed class ActivityScannerTests
 {
@@ -51,6 +51,22 @@ public sealed class ActivityScannerTests
     }
 
     [Fact]
+    public async Task Fills_reflog_for_repositories_with_and_without_remotes()
+    {
+        _git.Repositories = [Repo("local")];
+        _git.Remotes = [];
+
+        var local = (await CreateScanner().ScanAsync(Request(), null, CancellationToken.None)).Snapshots.Single();
+
+        _git.Remotes = ["origin"];
+        var withRemote = (await CreateScanner().ScanAsync(Request(), null, CancellationToken.None)).Snapshots.Single();
+
+        Assert.Equal(_git.ReflogEntries, local.Reflog);
+        Assert.Equal(_git.ReflogEntries, withRemote.Reflog);
+        Assert.Equal(Week, _git.LastReflogRange);
+    }
+
+    [Fact]
     public async Task Identity_combines_configured_and_additional_emails()
     {
         _git.Repositories = [Repo("a")];
@@ -76,7 +92,7 @@ public sealed class ActivityScannerTests
 
     /// <summary>Creates a scanner whose ports are all served by <see cref="_git"/> and whose clock reads <see cref="ScannedAt"/>.</summary>
     private ActivityScanner CreateScanner() =>
-        new(_git, _git, _git, _git, _git, new FakeTimeProvider(ScannedAt));
+        new(_git, _git, _git, _git, _git, _git, new FakeTimeProvider(ScannedAt));
 
     /// <summary>A request for one root folder and the test week, scanning two repositories at a time.</summary>
     private static ScanRequest Request() =>
@@ -95,10 +111,10 @@ public sealed class ActivityScannerTests
     }
 
     /// <summary>
-    /// One fake serving every git port. Configure repositories, remotes, e-mails and a repository whose status read
-    /// fails; it counts unpushed-commit lookups.
+    /// One fake serving every git port. Configure repositories, remotes, e-mails, reflog entries and a repository
+    /// whose status read fails; it counts unpushed-commit lookups and records the range of the last reflog read.
     /// </summary>
-    private sealed class FakeGit : IRepositoryDiscovery, IWorkingTreeReader, IBranchReader, IGitHistoryReader, IGitIdentityReader
+    private sealed class FakeGit : IRepositoryDiscovery, IWorkingTreeReader, IBranchReader, IGitHistoryReader, IReflogReader, IGitIdentityReader
     {
         private int _unpushedCalls;
 
@@ -109,6 +125,10 @@ public sealed class ActivityScannerTests
         public IReadOnlyList<string> Emails { get; set; } = [Me];
 
         public string? FailingRepository { get; set; }
+
+        public IReadOnlyList<ReflogEntry> ReflogEntries { get; set; } = [Reflog("abc", ScannedAt.AddHours(-2))];
+
+        public DateRange? LastReflogRange { get; private set; }
 
         public int UnpushedCalls => _unpushedCalls;
 
@@ -134,6 +154,12 @@ public sealed class ActivityScannerTests
 
         public Task<IReadOnlyList<Stash>> GetStashesAsync(RepositoryInfo repository, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Stash>>([]);
+
+        public Task<IReadOnlyList<ReflogEntry>> GetReflogAsync(RepositoryInfo repository, DateRange range, CancellationToken cancellationToken)
+        {
+            LastReflogRange = range;
+            return Task.FromResult(ReflogEntries);
+        }
 
         public Task<IReadOnlyList<string>> GetConfiguredEmailsAsync(IReadOnlyList<RepositoryInfo> repositories, CancellationToken cancellationToken) =>
             Task.FromResult(Emails);

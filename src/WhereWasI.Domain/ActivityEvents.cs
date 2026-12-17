@@ -11,11 +11,14 @@ public enum ActivityKind
 
     /// <summary>A stash entry (<see cref="StashEvent"/>).</summary>
     Stash,
+
+    /// <summary>A branch switch, rebase, amend, reset, merge, pull or cherry-pick from the reflog (<see cref="ReflogEvent"/>).</summary>
+    Reflog,
 }
 
 /// <summary>
 /// One entry on the timeline. Front ends switch on the concrete type (<see cref="CommitEvent"/>,
-/// <see cref="WorkingChangeEvent"/>, <see cref="StashEvent"/>) to render it.
+/// <see cref="WorkingChangeEvent"/>, <see cref="StashEvent"/>, <see cref="ReflogEvent"/>) to render it.
 /// </summary>
 /// <param name="Repository">The repository the event belongs to.</param>
 /// <param name="Timestamp">Where the event is placed on the timeline.</param>
@@ -62,4 +65,14 @@ public sealed record StashEvent(RepositoryInfo Repository, Stash Stash)
 {
     /// <inheritdoc />
     public override ActivityKind Kind => ActivityKind.Stash;
+}
+
+/// <summary>A reflog entry on the timeline, placed by when the action happened. Always the user's own: the reflog is local.</summary>
+/// <param name="Repository">The repository the entry belongs to.</param>
+/// <param name="Entry">The reflog entry.</param>
+public sealed record ReflogEvent(RepositoryInfo Repository, ReflogEntry Entry)
+    : ActivityEvent(Repository, Entry.Timestamp)
+{
+    /// <inheritdoc />
+    public override ActivityKind Kind => ActivityKind.Reflog;
 }

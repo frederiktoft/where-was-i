@@ -1,6 +1,9 @@
 using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
+using Spectre.Console;
 using WhereWasI.Application.Abstractions;
+using WhereWasI.Application.Exports;
+using WhereWasI.Application.Scanning;
 using WhereWasI.Application.Timelines;
 using WhereWasI.Cli.Output;
 using WhereWasI.Cli.Scanning;
@@ -14,7 +17,7 @@ namespace WhereWasI.Cli.Commands;
 internal static class TimelineCommand
 {
     /// <summary>
-    /// Maps the <c>--kind</c> values (<c>commit</c>, <c>change</c>, <c>stash</c>; case-insensitive) to
+    /// Maps the <c>--kind</c> values (<c>commit</c>, <c>change</c>, <c>stash</c>, <c>reflog</c>; case-insensitive) to
     /// <see cref="ActivityKind"/>. Also used to write the kind filter back as names in the JSON output.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, ActivityKind> KindNames = new Dictionary<string, ActivityKind>(StringComparer.OrdinalIgnoreCase)
@@ -22,45 +25,30 @@ internal static class TimelineCommand
         ["commit"] = ActivityKind.Commit,
         ["change"] = ActivityKind.WorkingChange,
         ["stash"] = ActivityKind.Stash,
+        ["reflog"] = ActivityKind.Reflog,
     };
 
     /// <summary>
     /// Builds the <c>timeline</c> command: resolves the period from <c>--since</c>/<c>--until</c>, scans the
-    /// roots, filters with the options and prints text or JSON.
+    /// roots, filters with the options and prints text, JSON or Markdown.
     /// </summary>
     /// <param name="settingsOption">The global <c>--settings</c> option, read to locate the settings file.</param>
     /// <remarks>
-    /// The period is half-open: <c>--since</c> is inclusive and <c>--until</c> exclusive (a day given to
-    /// <c>--until</c> is included by ending at the start of the next day). Without <c>--since</c> it starts at the
-    /// configured number of whole days ago, today included; without <c>--until</c> it ends at the start of
-    /// tomorrow. Exits with 2 when <c>--until</c> resolves to before <c>--since</c>.
+    /// See <see cref="PeriodOptions"/> for how the period is resolved; exits with 2 when <c>--until</c> resolves to
+    /// before <c>--since</c>. With <c>--ticket</c>, exits with 1 before scanning when the configured ticket pattern is
+    /// invalid.
     /// </remarks>
     public static Command Create(Option<string?> settingsOption)
     {
         var roots = CommonOptions.Roots();
         var emails = CommonOptions.Emails();
-        var format = CommonOptions.Format();
-        var since = new Option<string>("--since")
-        {
-            Description = $"Start of the period ({TimeRangeParser.Help}). Default: the configured number of days, today included.",
-            HelpName = "when",
-        };
-        var until = new Option<string>("--until")
-        {
-            Description = $"End of the period ({TimeRangeParser.Help}); a day is included. Default: end of today.",
-            HelpName = "when",
-        };
-        AddTimeValidator(since, TimeRangeParser.TryParseSince);
-        AddTimeValidator(until, TimeRangeParser.TryParseUntil);
-        var allAuthors = new Option<bool>("--all-authors") { Description = "Include commits by other authors." };
-        var repo = new Option<string>("--repo")
-        {
-            Description = "Only repositories whose name contains this text.",
-            HelpName = "filter",
-        };
+        var format = CommonOptions.Format(CommonOptions.Markdown);
+        var period = new PeriodOptions();
+        var allAuthors = CommonOptions.AllAuthors();
+        var repo = CommonOptions.Repository();
         var search = new Option<string>("--search")
         {
-            Description = "Only events whose commit subject, commit hash prefix, file path, branch or stash message contains this text.",
+            Description = "Only events whose commit subject, commit hash prefix, file path, branch, stash message or reflog message contains this text.",
             HelpName = "text",
         };
         var kinds = new Option<string[]>("--kind")
@@ -68,10 +56,15 @@ internal static class TimelineCommand
             Description = "Only these event kinds (repeatable).",
         };
         kinds.AcceptOnlyFromAmong([.. KindNames.Keys]);
+        var ticket = new Option<string>("--ticket")
+        {
+            Description = "Only events that mention this ticket ID, e.g. ABC-123 (case-insensitive; see the tickets command).",
+            HelpName = "id",
+        };
 
         var command = new Command("timeline", "Show what you worked on, day by day.")
         {
-            roots, since, until, allAuthors, repo, search, kinds, emails, format,
+            roots, period.Since, period.Until, allAuthors, repo, search, kinds, ticket, emails, format,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
@@ -85,21 +78,20 @@ internal static class TimelineCommand
             }
 
             var timeZone = TimeZoneInfo.Local;
-            var now = DateTimeOffset.Now;
-            var from = parseResult.GetValue(since) is { } sinceText && TimeRangeParser.TryParseSince(sinceText, now, timeZone, out var s)
-                ? s
-                : TimeRangeParser.StartOfRecentDays(now, timeZone, settings.DefaultDays);
-            var to = parseResult.GetValue(until) is { } untilText && TimeRangeParser.TryParseUntil(untilText, now, timeZone, out var u)
-                ? u
-                : TimeRangeParser.StartOfTomorrow(now, timeZone);
-            if (to < from)
+            if (period.Resolve(parseResult, settings.DefaultDays, DateTimeOffset.Now, timeZone) is not { } range)
             {
-                Console.Error.WriteLine("--until must not be before --since.");
                 return 2;
             }
 
-            var json = parseResult.GetValue(format) == CommonOptions.Json;
-            var scan = await ScanRunner.ScanAsync(services, settings, new DateRange(from, to), showProgress: !json, cancellationToken);
+            var ticketId = parseResult.GetValue(ticket) is { } t && !string.IsNullOrWhiteSpace(t) ? t.Trim().ToUpperInvariant() : null;
+            var extractor = ticketId is null ? null : ScanRunner.CreateTicketExtractor(settings);
+            if (ticketId is not null && extractor is null)
+            {
+                return 1;
+            }
+
+            var outputFormat = parseResult.GetValue(format);
+            var scan = await ScanRunner.ScanAsync(services, settings, range, showProgress: outputFormat == CommonOptions.Text, cancellationToken);
 
             var selectedKinds = parseResult.GetValue(kinds) is { Length: > 0 } k ? k.Select(name => KindNames[name]).ToHashSet() : null;
             var query = new TimelineQuery(
@@ -108,14 +100,23 @@ internal static class TimelineCommand
                 RepositoryFilter: parseResult.GetValue(repo),
                 SearchText: parseResult.GetValue(search));
             var timeline = TimelineBuilder.Build(scan, query, timeZone);
-
-            if (json)
+            if (ticketId is not null && extractor is not null)
             {
-                JsonOutput.Write(TimelineJson.Map(timeline, scan, query, timeZone));
+                timeline = TicketFilter.Apply(timeline, scan, extractor, ticketId);
             }
-            else
+
+            switch (outputFormat)
             {
-                TimelineTextRenderer.Render(timeline, scan, query, timeZone);
+                case CommonOptions.Json:
+                    JsonOutput.Write(TimelineJson.Map(timeline, scan, query, ticketId, timeZone));
+                    break;
+                case CommonOptions.Markdown:
+                    Console.Out.Write(MarkdownExporter.Export(timeline, scan.Identity, timeZone));
+                    WriteScanErrors(scan);
+                    break;
+                default:
+                    TimelineTextRenderer.Render(AnsiConsole.Console, timeline, scan, query, timeZone);
+                    break;
             }
 
             return 0;
@@ -124,21 +125,16 @@ internal static class TimelineCommand
         return command;
     }
 
-    /// <summary>Signature shared by <see cref="TimeRangeParser.TryParseSince"/> and <see cref="TimeRangeParser.TryParseUntil"/>.</summary>
-    private delegate bool TimeParser(string value, DateTimeOffset now, TimeZoneInfo timeZone, out DateTimeOffset result);
-
     /// <summary>
-    /// Adds a validator that rejects values <paramref name="parser"/> cannot parse, so an invalid
-    /// <c>--since</c>/<c>--until</c> is reported as a command-line error (exit code 2) before any scanning.
+    /// Lists repositories that could not be scanned on stderr, so Markdown on stdout stays clean for pasting while
+    /// the missing activity is still reported.
     /// </summary>
-    /// <param name="option">The <c>--since</c> or <c>--until</c> option.</param>
-    /// <param name="parser">The parser that defines which values are valid.</param>
-    private static void AddTimeValidator(Option<string> option, TimeParser parser) =>
-        option.Validators.Add(result =>
+    /// <param name="scan">The scan whose failed repositories to report.</param>
+    private static void WriteScanErrors(ScanResult scan)
+    {
+        foreach (var snapshot in scan.Snapshots.Where(s => s.Error is not null))
         {
-            if (result.GetValueOrDefault<string>() is { } value && !parser(value, DateTimeOffset.Now, TimeZoneInfo.Local, out _))
-            {
-                result.AddError($"Invalid {option.Name} value '{value}'. Use {TimeRangeParser.Help}.");
-            }
-        });
+            Console.Error.WriteLine($"Could not scan {snapshot.Repository.Name}: {snapshot.Error}");
+        }
+    }
 }

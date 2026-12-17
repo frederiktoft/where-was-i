@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWorkingTreeReader, GitWorkingTreeReader>();
         services.AddSingleton<IBranchReader, GitBranchReader>();
         services.AddSingleton<IGitHistoryReader, GitHistoryReader>();
+        services.AddSingleton<IReflogReader, GitReflogReader>();
         services.AddSingleton<IGitIdentityReader, GitIdentityReader>();
         services.AddSingleton<ISettingsStore>(new JsonSettingsStore(settingsFilePath ?? JsonSettingsStore.DefaultFilePath));
         return services;

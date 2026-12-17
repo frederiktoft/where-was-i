@@ -1,7 +1,7 @@
-// Entry point of the `wherewasi` command-line host. Builds the root command with the timeline, status
-// and config subcommands and runs it.
+// Entry point of the `wherewasi` command-line host. Builds the root command with the timeline, sessions,
+// tickets, status and config subcommands and runs it.
 //
-// Exit codes: 0 success, 1 failure (unhandled error, no root folders, invalid config edit),
+// Exit codes: 0 success, 1 failure (unhandled error, no root folders, invalid config edit, invalid ticket pattern),
 // 2 invalid command line (parse/validation errors, --until before --since), 130 cancelled (Ctrl+C).
 //
 // --settings is a global (recursive) option, so every subcommand accepts it to point at another
@@ -29,6 +29,8 @@ var root = new RootCommand("Where was I? Builds a timeline of your work across g
 {
     settingsOption,
     TimelineCommand.Create(settingsOption),
+    SessionsCommand.Create(settingsOption),
+    TicketsCommand.Create(settingsOption),
     StatusCommand.Create(settingsOption),
     ConfigCommand.Create(settingsOption),
 };

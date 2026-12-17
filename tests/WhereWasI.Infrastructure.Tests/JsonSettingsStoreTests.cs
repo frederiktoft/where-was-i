@@ -102,6 +102,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.NotNull(provider.GetRequiredService<IWorkingTreeReader>());
         Assert.NotNull(provider.GetRequiredService<IBranchReader>());
         Assert.NotNull(provider.GetRequiredService<IGitHistoryReader>());
+        Assert.NotNull(provider.GetRequiredService<IReflogReader>());
         Assert.NotNull(provider.GetRequiredService<IGitIdentityReader>());
         Assert.NotNull(provider.GetRequiredService<ISettingsStore>());
     }

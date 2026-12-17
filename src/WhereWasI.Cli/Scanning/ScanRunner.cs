@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console;
 using WhereWasI.Application;
 using WhereWasI.Application.Abstractions;
+using WhereWasI.Application.Insights;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
 using WhereWasI.Infrastructure;
@@ -54,6 +55,28 @@ internal static class ScanRunner
             RootFolders = rootFolders,
             AdditionalEmails = [.. settings.AdditionalEmails, .. emails ?? []],
         };
+    }
+
+    /// <summary>
+    /// Creates the ticket ID extractor from the configured <see cref="AppSettings.TicketPattern"/>, before scanning.
+    /// </summary>
+    /// <param name="settings">The settings for this run.</param>
+    /// <returns>
+    /// The extractor, or <see langword="null"/> (after printing why to stderr) when the saved pattern is not a valid
+    /// regular expression. Callers then exit with code 1.
+    /// </returns>
+    public static TicketExtractor? CreateTicketExtractor(AppSettings settings)
+    {
+        try
+        {
+            return TicketExtractor.Create(settings.TicketPattern);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            Console.Error.WriteLine("Fix it with: wherewasi config set-ticket-pattern <pattern>  (or config clear-ticket-pattern)");
+            return null;
+        }
     }
 
     /// <summary>Scans the root folders in <paramref name="settings"/> for activity in <paramref name="range"/>.</summary>

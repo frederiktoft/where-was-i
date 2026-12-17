@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhereWasI.Application.Abstractions;
@@ -69,6 +70,32 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial int DiscoveryMaxDepth { get; set; }
 
+    /// <summary>How many minutes of pause separate two work sessions. Clamped to 1-1440 (one day) on save.</summary>
+    [ObservableProperty]
+    public partial int SessionGapMinutes { get; set; }
+
+    /// <summary>
+    /// Program that opens a repository for editing (a name on the PATH or a full path); blank means
+    /// automatic (Visual Studio Code). Saved trimmed, blank as null.
+    /// </summary>
+    [ObservableProperty]
+    public partial string EditorCommand { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Regular expression that finds ticket IDs; blank means the built-in pattern. Must be a valid .NET
+    /// regular expression, otherwise <see cref="SaveCommand"/> sets <see cref="TicketPatternError"/> and does not save.
+    /// </summary>
+    [ObservableProperty]
+    public partial string TicketPattern { get; set; } = string.Empty;
+
+    /// <summary>Why <see cref="TicketPattern"/> is not a valid regular expression; null when it is valid or not checked yet.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTicketPatternError))]
+    public partial string? TicketPatternError { get; private set; }
+
+    /// <summary>True when <see cref="TicketPatternError"/> is set; shows the validation message under the ticket pattern.</summary>
+    public bool HasTicketPatternError => TicketPatternError is not null;
+
     /// <summary>Why the last save failed; null when there is nothing to report.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -97,8 +124,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         NewEmail = string.Empty;
         DefaultDays = settings.DefaultDays;
         DiscoveryMaxDepth = settings.DiscoveryMaxDepth;
+        SessionGapMinutes = settings.SessionGapMinutes;
+        EditorCommand = settings.EditorCommand ?? string.Empty;
+        TicketPattern = settings.TicketPattern ?? string.Empty;
+        TicketPatternError = null;
         ErrorMessage = null;
     }
+
+    /// <summary>Clears the validation message once the user edits the ticket pattern; it is checked again on save.</summary>
+    partial void OnTicketPatternChanged(string value) => TicketPatternError = null;
 
     /// <summary>
     /// Backs <c>AddFolderCommand</c>: asks the user for a folder and adds it to <see cref="RootFolders"/>
@@ -148,23 +182,34 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool CanRemoveEmail() => SelectedEmail is not null;
 
     /// <summary>
-    /// Backs <c>SaveCommand</c>: clamps the numbers, persists the edited copy and then hands it to the
-    /// owner (which closes the page and rescans).
+    /// Backs <c>SaveCommand</c>: validates the ticket pattern, clamps the numbers, persists the edited copy
+    /// and then hands it to the owner (which closes the page and rescans).
     /// </summary>
     /// <remarks>
-    /// I/O and access errors are shown in <see cref="ErrorMessage"/> and the page stays open. The command
+    /// An invalid ticket pattern is shown in <see cref="TicketPatternError"/> and nothing is saved. I/O and
+    /// access errors are shown in <see cref="ErrorMessage"/>; in both cases the page stays open. The command
     /// is not executable again until the save, including the owner's rescan, has finished.
     /// </remarks>
     /// <param name="cancellationToken">Cancels the write when the command is cancelled.</param>
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        var ticketPattern = string.IsNullOrWhiteSpace(TicketPattern) ? null : TicketPattern;
+        if (ticketPattern is not null && RegexError(ticketPattern) is { } error)
+        {
+            TicketPatternError = $"Not a valid regular expression: {error}";
+            return;
+        }
+
         var settings = _loaded with
         {
             RootFolders = [.. RootFolders],
             AdditionalEmails = [.. AdditionalEmails],
             DefaultDays = Math.Clamp(DefaultDays, 1, 365),
             DiscoveryMaxDepth = Math.Clamp(DiscoveryMaxDepth, 0, 10),
+            SessionGapMinutes = Math.Clamp(SessionGapMinutes, 1, 1440),
+            EditorCommand = string.IsNullOrWhiteSpace(EditorCommand) ? null : EditorCommand.Trim(),
+            TicketPattern = ticketPattern,
         };
 
         try
@@ -180,5 +225,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         _loaded = settings;
         ErrorMessage = null;
         await _onSaved(settings);
+    }
+
+    /// <summary>Parses <paramref name="pattern"/> as a .NET regular expression.</summary>
+    /// <returns>The parser's explanation when the pattern is invalid; null when it is valid.</returns>
+    private static string? RegexError(string pattern)
+    {
+        try
+        {
+            _ = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
+            return null;
+        }
+        catch (ArgumentException ex)
+        {
+            return ex.Message;
+        }
     }
 }
