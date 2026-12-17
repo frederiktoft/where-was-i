@@ -3,16 +3,26 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Presentation.Tests;
 
+/// <summary>
+/// Tests of <see cref="MainViewModel"/> with fake ports: startup, empty state, range changes, filters,
+/// saving settings and error reporting.
+/// </summary>
 public sealed class MainViewModelTests
 {
+    /// <summary>Records the scans the view model starts; shared by the view models created in a test.</summary>
     private readonly FakeScanner _scanner = new();
 
+    /// <summary>Creates a view model over <paramref name="settings"/> with the fake scanner and the fixed test clock.</summary>
+    /// <param name="settings">What the settings store loads.</param>
+    /// <param name="store">The fake store, to inspect saves or inject load errors.</param>
+    /// <param name="pickedFolder">What the folder picker returns; null simulates cancelling.</param>
     private MainViewModel Create(AppSettings settings, out FakeSettingsStore store, string? pickedFolder = null)
     {
         store = new FakeSettingsStore(settings);
         return new MainViewModel(_scanner, store, new FakeFolderPicker(pickedFolder), TestData.Clock());
     }
 
+    /// <summary>Default settings with one root folder, so the view model scans instead of showing the empty state.</summary>
     private static AppSettings WithRoots() => new() { RootFolders = [@"C:\src"] };
 
     [Fact]
@@ -137,6 +147,7 @@ public sealed class MainViewModelTests
         Assert.False(vm.IsBusy);
     }
 
+    /// <summary>All events currently on the timeline, flattened across days and repositories.</summary>
     private static List<Timeline.TimelineEventViewModel> AllEvents(MainViewModel vm) =>
         vm.Timeline.Days.SelectMany(d => d.Repositories).SelectMany(r => r.Events).ToList();
 }

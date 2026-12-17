@@ -1,4 +1,13 @@
-﻿using System.CommandLine;
+// Entry point of the `wherewasi` command-line host. Builds the root command with the timeline, status
+// and config subcommands and runs it.
+//
+// Exit codes: 0 success, 1 failure (unhandled error, no root folders, invalid config edit),
+// 2 invalid command line (parse/validation errors, --until before --since), 130 cancelled (Ctrl+C).
+//
+// --settings is a global (recursive) option, so every subcommand accepts it to point at another
+// settings file. When stdout is redirected, Spectre.Console would otherwise wrap text output at
+// 80 columns; the width is widened so piped or captured output keeps one event per line.
+using System.CommandLine;
 using System.Text;
 using Spectre.Console;
 using WhereWasI.Cli.Commands;

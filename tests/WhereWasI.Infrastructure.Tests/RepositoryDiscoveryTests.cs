@@ -4,13 +4,24 @@ using WhereWasI.Infrastructure.FileSystem;
 
 namespace WhereWasI.Infrastructure.Tests;
 
+/// <summary>
+/// Tests for <see cref="RepositoryDiscovery"/> against a fake folder tree (empty <c>.git</c> folders and a <c>.git</c>
+/// file) in a per-test temporary folder; no real git repositories are needed.
+/// </summary>
 public sealed class RepositoryDiscoveryTests : IDisposable
 {
+    /// <summary>Excluded folder names; matched case-insensitively, so <c>NODE_MODULES</c> is skipped too.</summary>
     private static readonly string[] Excluded = ["node_modules", "bin"];
 
+    /// <summary>Folder holding the fake tree; deleted on dispose.</summary>
     private readonly TempDirectory _temp = new();
+    /// <summary>The discovery under test.</summary>
     private readonly RepositoryDiscovery _discovery = new();
 
+    /// <summary>
+    /// Builds the tree under <c>root</c>: repositories at depth 1 and 2, a repository nested inside another, one inside
+    /// an excluded folder, a linked worktree (<c>.git</c> file), one at depth 4 and a folder without any repository.
+    /// </summary>
     public RepositoryDiscoveryTests()
     {
         _temp.CreateFolder("root", "repoA", ".git");
@@ -23,6 +34,7 @@ public sealed class RepositoryDiscoveryTests : IDisposable
         _temp.CreateFolder("root", "empty", "folder");
     }
 
+    /// <summary>Deletes the fake tree.</summary>
     public void Dispose() => _temp.Dispose();
 
     [Fact]
@@ -75,6 +87,7 @@ public sealed class RepositoryDiscoveryTests : IDisposable
             () => _discovery.DiscoverAsync([_temp.Path], new DiscoveryOptions(4, Excluded), cts.Token));
     }
 
+    /// <summary>Runs discovery over <paramref name="roots"/> with <see cref="Excluded"/> and the given depth.</summary>
     private Task<IReadOnlyList<RepositoryInfo>> DiscoverAsync(IReadOnlyList<string> roots, int maxDepth) =>
         _discovery.DiscoverAsync(roots, new DiscoveryOptions(maxDepth, Excluded), CancellationToken.None);
 }

@@ -8,8 +8,15 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Cli.Commands;
 
+/// <summary>
+/// Builds the <c>timeline</c> command: what you worked on, grouped by local day and repository.
+/// </summary>
 internal static class TimelineCommand
 {
+    /// <summary>
+    /// Maps the <c>--kind</c> values (<c>commit</c>, <c>change</c>, <c>stash</c>; case-insensitive) to
+    /// <see cref="ActivityKind"/>. Also used to write the kind filter back as names in the JSON output.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, ActivityKind> KindNames = new Dictionary<string, ActivityKind>(StringComparer.OrdinalIgnoreCase)
     {
         ["commit"] = ActivityKind.Commit,
@@ -17,6 +24,17 @@ internal static class TimelineCommand
         ["stash"] = ActivityKind.Stash,
     };
 
+    /// <summary>
+    /// Builds the <c>timeline</c> command: resolves the period from <c>--since</c>/<c>--until</c>, scans the
+    /// roots, filters with the options and prints text or JSON.
+    /// </summary>
+    /// <param name="settingsOption">The global <c>--settings</c> option, read to locate the settings file.</param>
+    /// <remarks>
+    /// The period is half-open: <c>--since</c> is inclusive and <c>--until</c> exclusive (a day given to
+    /// <c>--until</c> is included by ending at the start of the next day). Without <c>--since</c> it starts at the
+    /// configured number of whole days ago, today included; without <c>--until</c> it ends at the start of
+    /// tomorrow. Exits with 2 when <c>--until</c> resolves to before <c>--since</c>.
+    /// </remarks>
     public static Command Create(Option<string?> settingsOption)
     {
         var roots = CommonOptions.Roots();
@@ -106,8 +124,15 @@ internal static class TimelineCommand
         return command;
     }
 
+    /// <summary>Signature shared by <see cref="TimeRangeParser.TryParseSince"/> and <see cref="TimeRangeParser.TryParseUntil"/>.</summary>
     private delegate bool TimeParser(string value, DateTimeOffset now, TimeZoneInfo timeZone, out DateTimeOffset result);
 
+    /// <summary>
+    /// Adds a validator that rejects values <paramref name="parser"/> cannot parse, so an invalid
+    /// <c>--since</c>/<c>--until</c> is reported as a command-line error (exit code 2) before any scanning.
+    /// </summary>
+    /// <param name="option">The <c>--since</c> or <c>--until</c> option.</param>
+    /// <param name="parser">The parser that defines which values are valid.</param>
     private static void AddTimeValidator(Option<string> option, TimeParser parser) =>
         option.Validators.Add(result =>
         {

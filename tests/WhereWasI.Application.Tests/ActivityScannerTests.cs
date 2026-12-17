@@ -6,6 +6,10 @@ using static WhereWasI.Application.Tests.TestData;
 
 namespace WhereWasI.Application.Tests;
 
+/// <summary>
+/// Tests for <see cref="ActivityScanner"/>: ordering, per-repository error isolation, when unpushed commits are
+/// read, identity merging and progress reporting. Git is replaced by <see cref="FakeGit"/>.
+/// </summary>
 public sealed class ActivityScannerTests
 {
     private readonly FakeGit _git = new();
@@ -70,12 +74,15 @@ public sealed class ActivityScannerTests
         Assert.Equal([1, 2, 3], reports.Skip(1).Select(r => r.Completed).Order());
     }
 
+    /// <summary>Creates a scanner whose ports are all served by <see cref="_git"/> and whose clock reads <see cref="ScannedAt"/>.</summary>
     private ActivityScanner CreateScanner() =>
         new(_git, _git, _git, _git, _git, new FakeTimeProvider(ScannedAt));
 
+    /// <summary>A request for one root folder and the test week, scanning two repositories at a time.</summary>
     private static ScanRequest Request() =>
         new([@"C:\src"], Week, [], new DiscoveryOptions(3, []), MaxParallelism: 2);
 
+    /// <summary>Collects progress reports as they are made (thread-safe), unlike <see cref="Progress{T}"/> which posts them later.</summary>
     private sealed class SynchronousProgress(List<ScanProgress> reports) : IProgress<ScanProgress>
     {
         public void Report(ScanProgress value)
@@ -87,6 +94,10 @@ public sealed class ActivityScannerTests
         }
     }
 
+    /// <summary>
+    /// One fake serving every git port. Configure repositories, remotes, e-mails and a repository whose status read
+    /// fails; it counts unpushed-commit lookups.
+    /// </summary>
     private sealed class FakeGit : IRepositoryDiscovery, IWorkingTreeReader, IBranchReader, IGitHistoryReader, IGitIdentityReader
     {
         private int _unpushedCalls;

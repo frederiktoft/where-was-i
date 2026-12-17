@@ -3,9 +3,15 @@ using WhereWasI.Infrastructure.Git;
 
 namespace WhereWasI.Infrastructure.Tests;
 
+/// <summary>
+/// Unit tests for <see cref="GitLogParser"/> on hand-written <c>git log -z</c> output, including renames, binary files
+/// and separator characters inside subjects.
+/// </summary>
 public sealed class GitLogParserTests
 {
+    /// <summary>A well-formed SHA-1 for the first commit record.</summary>
     private const string Sha1 = "eda2379ca9098303ce090d3b374431202aa85803";
+    /// <summary>A well-formed SHA-1 for the second commit record.</summary>
     private const string Sha2 = "84873aa7716fbea0e7779cd406ff7b6982fa5252";
 
     [Fact]
@@ -88,8 +94,10 @@ public sealed class GitLogParserTests
     public void Empty_output_yields_no_commits() => Assert.Empty(GitLogParser.Parse(string.Empty));
 }
 
+/// <summary>Unit tests for <see cref="GitStatusParser"/> on hand-written <c>git status --porcelain=v2 -z</c> output.</summary>
 public sealed class GitStatusParserTests
 {
+    /// <summary>Modification time the fake lookup returns for files that exist.</summary>
     private static readonly DateTimeOffset FileTime = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -159,6 +167,7 @@ public sealed class GitStatusParserTests
     }
 }
 
+/// <summary>Unit tests for <see cref="GitRefParser"/> on hand-written <c>for-each-ref</c> and <c>git remote</c> output.</summary>
 public sealed class GitRefParserTests
 {
     [Fact]
@@ -197,6 +206,7 @@ public sealed class GitRefParserTests
     }
 }
 
+/// <summary>Unit tests for <see cref="GitStashParser"/> on hand-written <c>git stash list -z</c> output.</summary>
 public sealed class GitStashParserTests
 {
     [Fact]

@@ -4,20 +4,49 @@ using WhereWasI.Presentation.Common;
 
 namespace WhereWasI.Presentation.Timeline;
 
+/// <summary>One local day of the timeline: a header and the repositories with activity that day.</summary>
+/// <param name="Date">The local calendar day.</param>
+/// <param name="Header">Long date, prefixed with "Today" or "Yesterday" when applicable.</param>
+/// <param name="Summary">Event counts for the day, e.g. "3 commits · 2 changes".</param>
+/// <param name="Repositories">Repositories with activity that day, in the order produced by the timeline builder.</param>
 public sealed record TimelineDayViewModel(
     DateOnly Date,
     string Header,
     string Summary,
     IReadOnlyList<TimelineRepositoryViewModel> Repositories);
 
+/// <summary>A repository card within a timeline day, listing that day's events in it.</summary>
+/// <param name="Name">Repository folder name, shown as the card title.</param>
+/// <param name="Path">Full path of the working tree, shown as a tooltip.</param>
+/// <param name="Summary">Event counts for this repository on this day.</param>
+/// <param name="Events">The events, in the order produced by the timeline builder.</param>
 public sealed record TimelineRepositoryViewModel(
     string Name,
     string Path,
     string Summary,
     IReadOnlyList<TimelineEventViewModel> Events);
 
+/// <summary>A file changed by a commit, shown in the event's expandable file list.</summary>
+/// <param name="Path">Repository-relative path; renames and copies show as "old → new".</param>
+/// <param name="KindText">One-letter change kind as in <c>git status</c> (A, M, D, R, C, T, U); the view colors A and D.</param>
+/// <param name="StatsText">Line counts such as "+12 −3", or "binary" when git reports no line counts.</param>
 public sealed record TimelineFileViewModel(string Path, string KindText, string StatsText);
 
+/// <summary>
+/// One timeline entry (a commit, an uncommitted change or a stash), already formatted for display.
+/// Created with <see cref="From"/>.
+/// </summary>
+/// <param name="Kind">What kind of activity it is; the view picks the icon and color from it.</param>
+/// <param name="TimeText">Local time of day, "HH:mm".</param>
+/// <param name="KindLabel">"Commit", "Change" or "Stash", used as the icon's tooltip.</param>
+/// <param name="Title">Commit subject, changed file path or stash message.</param>
+/// <param name="Detail">
+/// Secondary line: short SHA, branch and author for commits; change kind (and rename source) for
+/// changes; <c>stash@{n}</c> and branch for stashes.
+/// </param>
+/// <param name="Badges">State pills such as "unpushed", "staged" or "approximate time".</param>
+/// <param name="Files">Files changed by a commit; empty for changes and stashes.</param>
+/// <param name="FilesSummary">Header of the file list, e.g. "3 files  +40 −2"; empty when there are no files.</param>
 public sealed record TimelineEventViewModel(
     ActivityKind Kind,
     string TimeText,
@@ -28,8 +57,13 @@ public sealed record TimelineEventViewModel(
     IReadOnlyList<TimelineFileViewModel> Files,
     string FilesSummary)
 {
+    /// <summary>True when the event has a file list; shows the expandable "files" section.</summary>
     public bool HasFiles => Files.Count > 0;
 
+    /// <summary>Formats a domain activity event for display.</summary>
+    /// <param name="activity">A <see cref="CommitEvent"/>, <see cref="WorkingChangeEvent"/> or <see cref="StashEvent"/>.</param>
+    /// <param name="timeZone">Time zone the event time is shown in.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The event type is unknown.</exception>
     public static TimelineEventViewModel From(ActivityEvent activity, TimeZoneInfo timeZone)
     {
         var time = TimeZoneInfo.ConvertTime(activity.Timestamp, timeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
@@ -42,6 +76,7 @@ public sealed record TimelineEventViewModel(
         };
     }
 
+    /// <summary>A commit: subject as title, an "unpushed" badge when needed, and its changed files.</summary>
     private static TimelineEventViewModel FromCommit(CommitEvent e, string time)
     {
         var commit = e.Commit;
@@ -51,6 +86,7 @@ public sealed record TimelineEventViewModel(
         return new TimelineEventViewModel(ActivityKind.Commit, time, "Commit", commit.Subject, detail, badges, files, SummarizeFiles(commit.Files));
     }
 
+    /// <summary>An uncommitted change: the file path as title and badges for its area and timestamp quality.</summary>
     private static TimelineEventViewModel FromChange(WorkingChangeEvent e, string time)
     {
         var entry = e.Entry;
@@ -73,6 +109,7 @@ public sealed record TimelineEventViewModel(
         return new TimelineEventViewModel(ActivityKind.WorkingChange, time, "Change", entry.Path, detail, badges, [], string.Empty);
     }
 
+    /// <summary>A stash: its message as title, with the stash reference and branch as detail.</summary>
     private static TimelineEventViewModel FromStash(StashEvent e, string time)
     {
         var stash = e.Stash;
@@ -80,13 +117,16 @@ public sealed record TimelineEventViewModel(
         return new TimelineEventViewModel(ActivityKind.Stash, time, "Stash", stash.Message, detail, [new Badge("stash", BadgeTone.Info)], [], string.Empty);
     }
 
+    /// <summary>The path, or "old → new" for renames and copies.</summary>
     private static string DisplayPath(string path, string? oldPath) => oldPath is null ? path : $"{oldPath} → {path}";
 
+    /// <summary>"+added −deleted", or "binary" when git reports no line counts.</summary>
     private static string Stats(FileChange file) =>
         file.LinesAdded is null || file.LinesDeleted is null
             ? "binary"
             : string.Create(CultureInfo.InvariantCulture, $"+{file.LinesAdded} −{file.LinesDeleted}");
 
+    /// <summary>File count and total line changes of a commit; binary files count as zero lines.</summary>
     private static string SummarizeFiles(IReadOnlyList<FileChange> files)
     {
         if (files.Count == 0)
@@ -100,6 +140,7 @@ public sealed record TimelineEventViewModel(
         return string.Create(CultureInfo.InvariantCulture, $"{files.Count} {noun}  +{added} −{deleted}");
     }
 
+    /// <summary>The <c>git status</c> letter for a change kind.</summary>
     private static string KindLetter(FileChangeKind kind) => kind switch
     {
         FileChangeKind.Added => "A",
@@ -112,6 +153,7 @@ public sealed record TimelineEventViewModel(
         _ => "?",
     };
 
+    /// <summary>A readable name for a change kind, e.g. "Modified" or "Type changed".</summary>
     private static string KindName(FileChangeKind kind) => kind switch
     {
         FileChangeKind.TypeChanged => "Type changed",

@@ -4,12 +4,17 @@ using WhereWasI.Domain;
 namespace WhereWasI.Application.Timelines;
 
 /// <summary>Turns a scan result into a timeline grouped by local day and repository.</summary>
+/// <remarks>
+/// A pure function of its inputs, so front ends call it again whenever a filter changes. Commits are placed by
+/// author date, uncommitted changes by file modification time, stashes by creation time.
+/// </remarks>
 public static class TimelineBuilder
 {
-    /// <summary>
-    /// Only events whose timestamp is inside <see cref="ScanResult.Range"/> are included.
-    /// Days are computed in <paramref name="timeZone"/>.
-    /// </summary>
+    /// <summary>Builds the timeline for <paramref name="scan"/>, applying <paramref name="query"/>.</summary>
+    /// <param name="scan">The scan to build from.</param>
+    /// <param name="query">The filters to apply.</param>
+    /// <param name="timeZone">The time zone that decides which day an event falls on, normally the user's local zone.</param>
+    /// <returns>The timeline; only events whose timestamp is inside <see cref="ScanResult.Range"/> are included.</returns>
     public static Timeline Build(ScanResult scan, TimelineQuery query, TimeZoneInfo timeZone)
     {
         var events = scan.Snapshots
@@ -33,6 +38,15 @@ public static class TimelineBuilder
         return new Timeline(scan.Range, days);
     }
 
+    /// <summary>Turns one snapshot into timeline events, before range and text filters.</summary>
+    /// <param name="snapshot">The repository snapshot.</param>
+    /// <param name="identity">Who counts as the user.</param>
+    /// <param name="onlyMine">Whether to drop commits by other authors.</param>
+    /// <returns>Commit, uncommitted-change and stash events.</returns>
+    /// <remarks>
+    /// A commit counts as pushed only when the repository has a remote and the commit is not among its unpushed
+    /// commits. Deleted files and files without a known time are flagged as approximate.
+    /// </remarks>
     private static IEnumerable<ActivityEvent> EventsOf(RepositorySnapshot snapshot, AuthorIdentity identity, bool onlyMine)
     {
         var hasRemotes = snapshot.Refs.Remotes.Count > 0;
@@ -61,6 +75,10 @@ public static class TimelineBuilder
         }
     }
 
+    /// <summary>Whether an event matches the search text: commit subject, branch, SHA prefix or file path; change path; stash message or branch.</summary>
+    /// <param name="activity">The event to test.</param>
+    /// <param name="text">The search text; null or blank matches everything.</param>
+    /// <returns><see langword="true"/> when the event matches.</returns>
     private static bool MatchesSearch(ActivityEvent activity, string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -80,6 +98,10 @@ public static class TimelineBuilder
         };
     }
 
+    /// <summary>Case-insensitive substring test where a null or blank <paramref name="text"/> always matches.</summary>
+    /// <param name="value">The text to search in; null never matches a non-blank search.</param>
+    /// <param name="text">The text to look for; trimmed before comparing.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> contains <paramref name="text"/>.</returns>
     private static bool ContainsText(string? value, string? text) =>
         string.IsNullOrWhiteSpace(text) || (value?.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
 }

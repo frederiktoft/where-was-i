@@ -73,6 +73,6 @@ Design decisions:
 - **"Unpushed"** is relative to the remote state your repository last fetched.
 - **Commits are placed by author date**, so rebased work stays where it was written.
 - **Uncommitted changes are placed by file modification time.** Deleted files have none and use the
-  scan time (flagged as approximate).
+  modification time of their nearest existing parent folder (flagged as approximate).
 - **Only your commits by default**: e-mails from `git config user.email` (global and per repository)
   plus any configured extra addresses.

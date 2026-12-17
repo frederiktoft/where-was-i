@@ -4,6 +4,7 @@ using static WhereWasI.Application.Tests.TestData;
 
 namespace WhereWasI.Application.Tests;
 
+/// <summary>Tests for <see cref="TimelineBuilder"/>: grouping and ordering, time zones, filters, range limits and pushed/approximate flags.</summary>
 public sealed class TimelineBuilderTests
 {
     private static readonly TimeZoneInfo Utc = TimeZoneInfo.Utc;
@@ -116,6 +117,7 @@ public sealed class TimelineBuilderTests
         Assert.Equal(1, CountEvents(TimelineBuilder.Build(scan, new TimelineQuery(SearchText: "experiment"), Utc)));
     }
 
+    /// <summary>Total number of events across all days and repositories.</summary>
     private static int CountEvents(Timeline timeline) =>
         timeline.Days.SelectMany(d => d.Repositories).Sum(r => r.Events.Count);
 }

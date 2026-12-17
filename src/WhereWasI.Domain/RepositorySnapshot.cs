@@ -1,9 +1,17 @@
 namespace WhereWasI.Domain;
 
-/// <summary>Everything collected from one repository in one scan.</summary>
-/// <param name="Commits">Commits on local branches within the scanned range, all authors.</param>
-/// <param name="UnpushedCommits">Commits on local branches not present on any remote (empty when there are no remotes).</param>
-/// <param name="Error">Set when the scan of this repository failed; the other collections are then empty.</param>
+/// <summary>
+/// Everything collected from one repository in one scan. Timelines and overviews are derived from snapshots
+/// without going back to git, so filters can change without rescanning.
+/// </summary>
+/// <param name="Repository">The repository that was scanned.</param>
+/// <param name="WorkingTree">Uncommitted changes and where HEAD points.</param>
+/// <param name="Refs">Local branches with tracking state, and configured remotes.</param>
+/// <param name="Commits">Commits on local branches (or HEAD) with an author date inside the scanned range, by all authors.</param>
+/// <param name="UnpushedCommits">Every commit on a local branch that is on no remote. Empty when the repository has no remotes.</param>
+/// <param name="Stashes">All stash entries, newest first.</param>
+/// <param name="ScannedAt">When the scan started; the fallback timestamp for changes whose file time is unknown.</param>
+/// <param name="Error">Why scanning this repository failed; the collections are then empty. Null on success.</param>
 public sealed record RepositorySnapshot(
     RepositoryInfo Repository,
     WorkingTreeStatus WorkingTree,
@@ -14,6 +22,11 @@ public sealed record RepositorySnapshot(
     DateTimeOffset ScannedAt,
     string? Error = null)
 {
+    /// <summary>Creates the snapshot of a repository that could not be scanned, so it still shows up with its error.</summary>
+    /// <param name="repository">The repository that failed.</param>
+    /// <param name="scannedAt">When the scan started.</param>
+    /// <param name="error">A message describing the failure, shown to the user.</param>
+    /// <returns>A snapshot with empty collections and <see cref="Error"/> set.</returns>
     public static RepositorySnapshot Failed(RepositoryInfo repository, DateTimeOffset scannedAt, string error) =>
         new(repository, new WorkingTreeStatus(null, null, []), new RepositoryRefs([], []), [], [], [], scannedAt, error);
 }

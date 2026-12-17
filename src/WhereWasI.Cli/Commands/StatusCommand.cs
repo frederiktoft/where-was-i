@@ -8,8 +8,22 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Cli.Commands;
 
+/// <summary>
+/// Builds the <c>status</c> command: the current state of each repository (branch, uncommitted changes,
+/// unpushed commits, stashes) and warnings about work that is not safe yet.
+/// </summary>
 internal static class StatusCommand
 {
+    /// <summary>
+    /// Builds the <c>status</c> command: scans the roots, builds a <see cref="RepositoryOverview"/> per
+    /// repository and prints a table or JSON.
+    /// </summary>
+    /// <param name="settingsOption">The global <c>--settings</c> option, read to locate the settings file.</param>
+    /// <remarks>
+    /// The scan covers the configured number of recent days (today included, ending at the start of
+    /// tomorrow). That range only affects which commits count towards "last activity"; the current state
+    /// (working tree, branches, stashes, unpushed commits) is always complete.
+    /// </remarks>
     public static Command Create(Option<string?> settingsOption)
     {
         var roots = CommonOptions.Roots();

@@ -3,6 +3,21 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Application.Scanning;
 
+/// <summary>
+/// Default <see cref="IActivityScanner"/>: discovers repositories, resolves the user's identity, then reads each
+/// repository through the git ports into a <see cref="RepositorySnapshot"/>.
+/// </summary>
+/// <remarks>
+/// Repositories are scanned in parallel (bounded by <see cref="ScanRequest.MaxParallelism"/>); the git calls for
+/// one repository run one after another. A failure in one repository becomes a failed snapshot instead of
+/// stopping the scan. Cancellation is the only exception that propagates.
+/// </remarks>
+/// <param name="discovery">Finds the repositories below the root folders.</param>
+/// <param name="workingTreeReader">Reads uncommitted changes.</param>
+/// <param name="branchReader">Reads branches, tracking state and remotes.</param>
+/// <param name="historyReader">Reads commits, unpushed commits and stashes.</param>
+/// <param name="identityReader">Reads the e-mails configured in git.</param>
+/// <param name="timeProvider">Supplies the scan time.</param>
 internal sealed class ActivityScanner(
     IRepositoryDiscovery discovery,
     IWorkingTreeReader workingTreeReader,
@@ -11,6 +26,7 @@ internal sealed class ActivityScanner(
     IGitIdentityReader identityReader,
     TimeProvider timeProvider) : IActivityScanner
 {
+    /// <inheritdoc />
     public async Task<ScanResult> ScanAsync(ScanRequest request, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         var scannedAt = timeProvider.GetUtcNow();
@@ -29,6 +45,8 @@ internal sealed class ActivityScanner(
             CancellationToken = cancellationToken,
         };
 
+        // Snapshots are written by index so the result does not depend on completion order; progress is reported
+        // under a lock so counts arrive in order.
         await Parallel.ForEachAsync(Enumerable.Range(0, repositories.Count), options, async (index, token) =>
         {
             var repository = repositories[index];
@@ -44,6 +62,13 @@ internal sealed class ActivityScanner(
         return new ScanResult(ordered, identity, request.Range, scannedAt);
     }
 
+    /// <summary>Reads one repository into a snapshot, turning any failure other than cancellation into a failed snapshot.</summary>
+    /// <param name="repository">The repository to read.</param>
+    /// <param name="range">The period to read commits for.</param>
+    /// <param name="scannedAt">The scan time, stored on the snapshot.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>The snapshot, or a failed snapshot carrying the error message.</returns>
+    /// <remarks>Unpushed commits are only read when the repository has remotes: without one, every commit would count.</remarks>
     private async Task<RepositorySnapshot> ScanRepositoryAsync(
         RepositoryInfo repository, DateRange range, DateTimeOffset scannedAt, CancellationToken cancellationToken)
     {

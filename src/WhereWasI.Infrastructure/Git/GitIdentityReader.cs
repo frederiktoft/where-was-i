@@ -4,10 +4,31 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Infrastructure.Git;
 
+/// <summary>
+/// git implementation of <see cref="IGitIdentityReader"/>: collects the <c>user.email</c> values that identify the
+/// user, so the timeline can default to their own commits.
+/// </summary>
+/// <remarks>Stateless and thread-safe.</remarks>
 internal sealed class GitIdentityReader : IGitIdentityReader
 {
+    /// <summary>
+    /// Exit code of <c>git config --get</c> when the key is not set; accepted as an empty result rather than a failure.
+    /// </summary>
     private const int NotSetExitCode = 1;
 
+    /// <summary>
+    /// Returns the distinct (case-insensitive), non-empty <c>user.email</c> values from the global config and from
+    /// the effective config of each repository, sorted.
+    /// </summary>
+    /// <remarks>
+    /// Repositories are queried in parallel. A repository whose config cannot be read is skipped; a failure reading
+    /// the global config (other than the key being unset) propagates.
+    /// </remarks>
+    /// <param name="repositories">Repositories whose local and conditionally included config may add identities.</param>
+    /// <param name="cancellationToken">Cancels the calls and kills running git processes.</param>
+    /// <returns>The e-mail addresses, sorted case-insensitively; empty when none is configured.</returns>
+    /// <exception cref="GitCommandException">Reading the global config failed.</exception>
+    /// <exception cref="GitNotFoundException">git is not installed or not on <c>PATH</c>.</exception>
     public async Task<IReadOnlyList<string>> GetConfiguredEmailsAsync(
         IReadOnlyList<RepositoryInfo> repositories, CancellationToken cancellationToken)
     {

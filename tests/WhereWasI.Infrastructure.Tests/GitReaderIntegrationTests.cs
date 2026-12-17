@@ -3,21 +3,33 @@ using WhereWasI.Infrastructure.Git;
 
 namespace WhereWasI.Infrastructure.Tests;
 
-/// <summary>Integration tests are split into classes so xunit runs them in parallel.</summary>
+/// <summary>
+/// Shared setup for integration tests that run the git readers against real repositories built with
+/// <see cref="TestRepo"/>. xunit creates an instance per test, so each test gets its own <see cref="Temp"/> folder.
+/// </summary>
+/// <remarks>Integration tests are split into classes so xunit runs them in parallel.</remarks>
 public abstract class GitIntegrationTestBase : IDisposable
 {
+    /// <summary>A first day of activity (UTC+1), inside the ranges the tests query.</summary>
     protected static readonly DateTimeOffset Day1 = new(2026, 1, 10, 10, 0, 0, TimeSpan.FromHours(1));
+    /// <summary>The day after <see cref="Day1"/> (UTC), inside the ranges the tests query.</summary>
     protected static readonly DateTimeOffset Day2 = new(2026, 1, 11, 10, 0, 0, TimeSpan.Zero);
+    /// <summary>Two weeks later, outside the ranges the tests query.</summary>
     protected static readonly DateTimeOffset Later = new(2026, 1, 25, 10, 0, 0, TimeSpan.Zero);
 
+    /// <summary>Folder holding this test's repositories; deleted on dispose.</summary>
     internal TempDirectory Temp { get; } = new();
 
+    /// <summary>The history reader under test.</summary>
     internal GitHistoryReader History { get; } = new();
 
+    /// <summary>The working tree reader under test.</summary>
     internal GitWorkingTreeReader WorkingTree { get; } = new();
 
+    /// <summary>The branch reader under test.</summary>
     internal GitBranchReader Branches { get; } = new();
 
+    /// <summary>Deletes the test's repositories.</summary>
     public void Dispose()
     {
         Temp.Dispose();
@@ -25,6 +37,7 @@ public abstract class GitIntegrationTestBase : IDisposable
     }
 }
 
+/// <summary>Integration tests for <see cref="GitHistoryReader"/>: commits, author-date filtering and stashes.</summary>
 public sealed class GitHistoryIntegrationTests : GitIntegrationTestBase
 {
     [Fact]
@@ -110,6 +123,9 @@ public sealed class GitHistoryIntegrationTests : GitIntegrationTestBase
     }
 }
 
+/// <summary>
+/// Integration tests for unpushed commits and upstream tracking, using a local bare repository as the remote.
+/// </summary>
 public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
 {
     [Fact]
@@ -124,6 +140,7 @@ public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
         repo.Git("push", "-q", "-u", "origin", "feat");
         repo.Git("branch", "local-only");
 
+        // A second clone pushes to main (so repo is behind) and deletes feat (so its upstream is gone after fetch).
         var other = TestRepo.Open(Temp.Combine("other"));
         TestRepo.Open(Temp.Path).Git("clone", "-q", remote.Path, other.Path);
         other.CommitAll("from elsewhere", Day1.AddHours(1));
@@ -151,6 +168,10 @@ public sealed class GitRemoteIntegrationTests : GitIntegrationTestBase
     }
 }
 
+/// <summary>
+/// Integration tests for <see cref="GitWorkingTreeReader"/>, <see cref="GitIdentityReader"/> and
+/// <see cref="GitRunner"/> error, exit code and cancellation handling.
+/// </summary>
 public sealed class GitWorkingTreeIntegrationTests : GitIntegrationTestBase
 {
     [Fact]
@@ -183,6 +204,7 @@ public sealed class GitWorkingTreeIntegrationTests : GitIntegrationTestBase
             ],
             status.Entries.Select(e => (e.Path, e.Area, e.Kind, e.OldPath)).OrderBy(e => e.Path, StringComparer.Ordinal).ThenBy(e => e.Area));
         Assert.NotNull(status.Entries.First(e => e.Path == "a.txt").LastModified);
+        // The deleted c.txt is dated by its nearest surviving folder: the repository root.
         Assert.Equal(
             new DateTimeOffset(Directory.GetLastWriteTimeUtc(repo.Path)),
             status.Entries.Single(e => e.Path == "c.txt").LastModified);

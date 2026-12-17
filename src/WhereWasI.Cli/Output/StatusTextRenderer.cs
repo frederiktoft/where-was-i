@@ -4,8 +4,15 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Cli.Output;
 
+/// <summary>Writes the <c>status</c> command's human-readable output: one table row per repository.</summary>
 internal static class StatusTextRenderer
 {
+    /// <summary>
+    /// Writes a table with branch, last activity, uncommitted changes, unpushed commits, stashes and warnings
+    /// for each repository, or a notice when no repositories were found.
+    /// </summary>
+    /// <param name="overviews">The repositories to show, in display order.</param>
+    /// <param name="now">Reference time for the relative "last activity" column (the scan time).</param>
     public static void Render(IReadOnlyList<RepositoryOverview> overviews, DateTimeOffset now)
     {
         if (overviews.Count == 0)
@@ -32,11 +39,13 @@ internal static class StatusTextRenderer
         AnsiConsole.Write(table);
     }
 
+    /// <summary>The current branch, "(detached)" for a detached HEAD, or a dash (e.g. no commits yet or scan failed).</summary>
     private static string Branch(RepositoryOverview o) =>
         o.CurrentBranch is not null ? Markup.Escape(o.CurrentBranch)
         : o.Warnings.Any(w => w.Kind == WarningKind.DetachedHead) ? "[dim](detached)[/]"
         : "[dim]-[/]";
 
+    /// <summary>Summarizes uncommitted changes, e.g. "2 staged, 1 untracked", or a dimmed "clean".</summary>
     private static string Changes(RepositoryOverview o)
     {
         var parts = new[]
@@ -52,9 +61,16 @@ internal static class StatusTextRenderer
         return parts.Count == 0 ? "[dim]clean[/]" : $"[yellow]{string.Join(", ", parts)}[/]";
     }
 
+    /// <summary>Formats a count in <paramref name="color"/>, or a dimmed 0 so non-zero values stand out.</summary>
+    /// <param name="value">The count.</param>
+    /// <param name="color">Spectre.Console color name used when <paramref name="value"/> is non-zero.</param>
     private static string Count(int value, string color) =>
         value == 0 ? "[dim]0[/]" : string.Create(CultureInfo.InvariantCulture, $"[{color}]{value}[/]");
 
+    /// <summary>
+    /// One line per warning, with the scan error (if any) first in red. The <see cref="WarningKind.ScanFailed"/>
+    /// warning is skipped because it repeats that error.
+    /// </summary>
     private static string Warnings(RepositoryOverview o)
     {
         var lines = o.Warnings
@@ -69,6 +85,7 @@ internal static class StatusTextRenderer
         return lines.Count == 0 ? string.Empty : string.Join(Environment.NewLine, lines);
     }
 
+    /// <summary>Formats an age compactly: "just now", "5m ago", "3h ago", "12d ago", or months ("4mo ago") from 60 days on.</summary>
     private static string Relative(TimeSpan age) => age switch
     {
         { TotalMinutes: < 1 } => "just now",

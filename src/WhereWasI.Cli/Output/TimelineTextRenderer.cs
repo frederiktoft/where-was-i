@@ -6,10 +6,26 @@ using WhereWasI.Domain;
 
 namespace WhereWasI.Cli.Output;
 
+/// <summary>
+/// Writes the <c>timeline</c> command's human-readable output: a header with the period, then each day
+/// (newest first) with its repositories and events, then the repositories that could not be scanned.
+/// </summary>
 internal static class TimelineTextRenderer
 {
+    /// <summary>
+    /// Maximum uncommitted changes listed per repository per day; the rest are summarized in one line.
+    /// </summary>
+    /// <remarks>
+    /// Keeps the text readable when a repository has many untracked or generated files. Commits and stashes are
+    /// never capped, and <c>--format json</c> always lists every change.
+    /// </remarks>
     private const int MaxChangesPerRepositoryDay = 10;
 
+    /// <summary>Writes the timeline to the console.</summary>
+    /// <param name="timeline">The filtered timeline to write.</param>
+    /// <param name="scan">The scan the timeline was built from; supplies identity, repository count and scan errors.</param>
+    /// <param name="query">The filters used; decides whether the header says "commits by" you or all authors.</param>
+    /// <param name="timeZone">Time zone for displayed times (the local zone).</param>
     public static void Render(Timeline timeline, ScanResult scan, TimelineQuery query, TimeZoneInfo timeZone)
     {
         var console = AnsiConsole.Console;
@@ -35,6 +51,7 @@ internal static class TimelineTextRenderer
                 var changes = 0;
                 foreach (var activity in repository.Events)
                 {
+                    // Count every change but print only the first MaxChangesPerRepositoryDay (events are newest first).
                     if (activity is WorkingChangeEvent && ++changes > MaxChangesPerRepositoryDay)
                     {
                         continue;
@@ -64,6 +81,12 @@ internal static class TimelineTextRenderer
         }
     }
 
+    /// <summary>
+    /// Formats one event as a markup line: time, a colored symbol (● commit, ± change, ≡ stash) and details.
+    /// A <c>~</c> before the time marks an approximate timestamp; otherwise a space keeps the columns aligned.
+    /// </summary>
+    /// <param name="activity">The event to describe.</param>
+    /// <param name="time">The event's local time, already formatted as <c>HH:mm</c>.</param>
     private static string Describe(ActivityEvent activity, string time) => activity switch
     {
         CommitEvent c => DescribeCommit(c, time),
@@ -75,6 +98,12 @@ internal static class TimelineTextRenderer
         _ => $" {time} {Markup.Escape(activity.ToString())}",
     };
 
+    /// <summary>
+    /// Formats a commit: short hash, subject, branch, an "unpushed" marker when it is not on any remote,
+    /// and file and line counts.
+    /// </summary>
+    /// <param name="c">The commit event.</param>
+    /// <param name="time">The commit's local time, already formatted as <c>HH:mm</c>.</param>
     private static string DescribeCommit(CommitEvent c, string time)
     {
         var files = c.Commit.Files;
@@ -86,9 +115,12 @@ internal static class TimelineTextRenderer
         return $" {time} [green]●[/] [dim]{c.Commit.ShortSha}[/] {Markup.Escape(c.Commit.Subject)}{branch}{unpushed} {stats}";
     }
 
+    /// <summary>The working tree area as a lowercase word, e.g. "staged".</summary>
     private static string Area(WorkingTreeArea area) => area.ToString().ToLowerInvariant();
 
+    /// <summary>The change kind as a lowercase word, e.g. "modified".</summary>
     private static string Kind(FileChangeKind kind) => kind.ToString().ToLowerInvariant();
 
+    /// <summary>Formats an interpolated string with the invariant culture, so dates and numbers do not depend on the OS locale.</summary>
     private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
 }

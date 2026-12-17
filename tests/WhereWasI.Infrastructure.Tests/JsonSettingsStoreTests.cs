@@ -4,10 +4,16 @@ using WhereWasI.Infrastructure.Settings;
 
 namespace WhereWasI.Infrastructure.Tests;
 
+/// <summary>
+/// Tests for <see cref="JsonSettingsStore"/> against real files in a per-test temporary folder, plus the
+/// <see cref="ServiceCollectionExtensions.AddInfrastructure"/> registrations.
+/// </summary>
 public sealed class JsonSettingsStoreTests : IDisposable
 {
+    /// <summary>Folder for this test's settings files; deleted on dispose.</summary>
     private readonly TempDirectory _temp = new();
 
+    /// <summary>Deletes the test's settings files.</summary>
     public void Dispose() => _temp.Dispose();
 
     [Fact]

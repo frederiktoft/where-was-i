@@ -4,9 +4,12 @@ using WhereWasI.Domain;
 namespace WhereWasI.Application.Overview;
 
 /// <summary>Summarizes repository state and flags work that is not safe yet.</summary>
+/// <remarks>A pure function of the scan, like <see cref="Timelines.TimelineBuilder"/>.</remarks>
 public static class RepositoryOverviewBuilder
 {
-    /// <summary>One overview per snapshot, most recent activity first (repositories without activity last).</summary>
+    /// <summary>Builds an overview for every repository in the scan.</summary>
+    /// <param name="scan">The scan to summarize.</param>
+    /// <returns>One overview per snapshot, most recent activity first; repositories without activity last, by name.</returns>
     public static IReadOnlyList<RepositoryOverview> BuildAll(ScanResult scan) =>
         scan.Snapshots
             .Select(s => Build(s, scan.Identity))
@@ -15,6 +18,10 @@ public static class RepositoryOverviewBuilder
             .ThenBy(o => o.Repository.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+    /// <summary>Builds the overview of one repository.</summary>
+    /// <param name="snapshot">The repository's snapshot.</param>
+    /// <param name="identity">Who counts as the user, for <see cref="RepositoryOverview.LastActivity"/>.</param>
+    /// <returns>Counts, branches and warnings; a failed snapshot yields only a <see cref="WarningKind.ScanFailed"/> warning.</returns>
     public static RepositoryOverview Build(RepositorySnapshot snapshot, AuthorIdentity identity)
     {
         var entries = snapshot.WorkingTree.Entries;
@@ -39,6 +46,15 @@ public static class RepositoryOverviewBuilder
             snapshot.Error);
     }
 
+    /// <summary>Lists what needs attention in a successfully scanned repository.</summary>
+    /// <param name="snapshot">The repository's snapshot.</param>
+    /// <returns>Warnings in a fixed order: changes, detached HEAD, remotes and branches, stashes.</returns>
+    /// <remarks>
+    /// A branch without an upstream, or whose upstream is gone, is only flagged when it holds commits that are on
+    /// no remote; leftover branches whose work was merged are not a risk. Unpushed commits are attributed to
+    /// branches through <see cref="Commit.Branch"/>. If none of them could be pinned to a flagged branch, a single
+    /// repository-level warning reports the count.
+    /// </remarks>
     private static IEnumerable<RepositoryWarning> WarningsOf(RepositorySnapshot snapshot)
     {
         var entries = snapshot.WorkingTree.Entries;
@@ -115,6 +131,10 @@ public static class RepositoryOverviewBuilder
         }
     }
 
+    /// <summary>The latest moment the user worked in the repository, as far as the snapshot shows.</summary>
+    /// <param name="snapshot">The repository's snapshot.</param>
+    /// <param name="identity">Who counts as the user.</param>
+    /// <returns>The latest of the user's commits, uncommitted file times, stash dates and the user's branch tips; null if none.</returns>
     private static DateTimeOffset? LastActivityOf(RepositorySnapshot snapshot, AuthorIdentity identity)
     {
         var candidates = snapshot.Commits.Where(c => identity.Matches(c.AuthorEmail)).Select(c => (DateTimeOffset?)c.AuthorDate)
@@ -127,6 +147,11 @@ public static class RepositoryOverviewBuilder
         return candidates.Max();
     }
 
+    /// <summary>Formats a count with its noun, e.g. "1 stash" or "2 stashes".</summary>
+    /// <param name="count">The number.</param>
+    /// <param name="singular">The noun for a count of 1.</param>
+    /// <param name="plural">The noun for other counts; defaults to <paramref name="singular"/> + "s".</param>
+    /// <returns>The formatted text.</returns>
     private static string Plural(int count, string singular, string? plural = null) =>
         $"{count} {(count == 1 ? singular : plural ?? singular + "s")}";
 }

@@ -4,6 +4,7 @@ using static WhereWasI.Application.Tests.TestData;
 
 namespace WhereWasI.Application.Tests;
 
+/// <summary>Tests for <see cref="RepositoryOverviewBuilder"/>: counts, warnings per branch and repository, last activity and ordering.</summary>
 public sealed class RepositoryOverviewBuilderTests
 {
     private static readonly AuthorIdentity Identity = new([Me]);

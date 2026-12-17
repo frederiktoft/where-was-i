@@ -3,10 +3,16 @@ using WhereWasI.Presentation.Common;
 
 namespace WhereWasI.Presentation.Tests;
 
+/// <summary>Tests of <see cref="RangePresets"/> (range computation and drop-down entries) and <see cref="RelativeTime"/>.</summary>
 public sealed class RangePresetsTests
 {
+    /// <summary>The fixed "today" all ranges are computed from.</summary>
     private static readonly DateOnly Today = new(2026, 12, 17);
 
+    /// <summary>
+    /// Days are in December 2026 with a default of 7 days; a non-positive <paramref name="fromDay"/> marks
+    /// the Last30Days case, whose start (18 November) falls in the previous month.
+    /// </summary>
     [Theory]
     [InlineData(RangePreset.Today, 17, 18)]
     [InlineData(RangePreset.Yesterday, 16, 17)]
