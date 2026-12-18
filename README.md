@@ -7,6 +7,8 @@ branches you were in the middle of.
 
 It comes as a Windows desktop app and as a command-line tool, `wherewasi`.
 
+![The main window: repositories with warnings on the left, and today's uncommitted files, commits and branch switches on the timeline](docs/screenshots/timeline.png)
+
 ## What it's useful for
 
 - **Picking up where you left off:** see the last things you did in each repository, including
@@ -67,6 +69,10 @@ unzip it anywhere and run the app. Nothing needs installing apart from git.
 **Settings** (the gear icon) hold your folders, extra e-mail addresses that count as you, how deep to
 search for repositories, the default range, the session gap used for time estimates, a custom ticket
 pattern and your editor.
+
+![The timeline filtered to the ticket SHOP-142, showing its commits, uncommitted files, a rebase and a branch switch over several days](docs/screenshots/ticket-filter.png)
+
+The screenshots show invented demo repositories.
 
 ## The command line
 
