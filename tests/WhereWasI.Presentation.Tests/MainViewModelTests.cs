@@ -64,6 +64,70 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task The_first_scan_shows_the_scanning_page_instead_of_the_empty_timeline()
+    {
+        var scan = new TaskCompletionSource<ScanResult>();
+        _scanner.AsyncResult = _ => scan.Task;
+        var vm = Create(WithRoots(), out _);
+
+        var initialization = vm.InitializeAsync();
+
+        Assert.True(vm.IsBusy);
+        Assert.True(vm.ShowFirstScan);
+        Assert.False(vm.ShowResults);
+        Assert.False(vm.ShowProgressBar);
+        Assert.True(vm.ShowActivity);
+
+        scan.SetResult(TestData.Scan(_scanner.Requests[0]));
+        await initialization;
+
+        Assert.False(vm.ShowFirstScan);
+        Assert.True(vm.ShowResults);
+        Assert.False(vm.ShowProgressBar);
+    }
+
+    [Fact]
+    public async Task A_later_scan_keeps_the_results_and_shows_the_progress_bar()
+    {
+        var vm = Create(WithRoots(), out _);
+        await vm.InitializeAsync();
+        var scan = new TaskCompletionSource<ScanResult>();
+        _scanner.AsyncResult = _ => scan.Task;
+
+        var refresh = vm.RefreshCommand.ExecuteAsync(null);
+
+        Assert.True(vm.IsBusy);
+        Assert.False(vm.ShowFirstScan);
+        Assert.True(vm.ShowResults);
+        Assert.True(vm.ShowProgressBar);
+
+        scan.SetResult(TestData.Scan(_scanner.Requests[1]));
+        await refresh;
+        Assert.False(vm.ShowProgressBar);
+    }
+
+    [Fact]
+    public async Task Saving_the_first_folders_shows_the_scanning_page()
+    {
+        var vm = Create(new AppSettings(), out _, pickedFolder: @"D:\work");
+        await vm.InitializeAsync();
+        var scan = new TaskCompletionSource<ScanResult>();
+        _scanner.AsyncResult = _ => scan.Task;
+
+        vm.OpenSettingsCommand.Execute(null);
+        vm.Settings.AddFolderCommand.Execute(null);
+        var save = vm.Settings.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(vm.ShowEmptyState);
+        Assert.True(vm.ShowFirstScan);
+        Assert.False(vm.ShowResults);
+
+        scan.SetResult(TestData.Scan(_scanner.Requests[0]));
+        await save;
+        Assert.True(vm.ShowResults);
+    }
+
+    [Fact]
     public async Task InitializeAsync_uses_the_default_days_range()
     {
         var vm = Create(WithRoots() with { DefaultDays = 7 }, out _);

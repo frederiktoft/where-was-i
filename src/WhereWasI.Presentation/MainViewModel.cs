@@ -125,9 +125,10 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>True when <see cref="RangePreset.Custom"/> is selected; shows the from/to date pickers.</summary>
     public bool IsCustomRange => SelectedPreset == RangePreset.Custom;
 
-    /// <summary>True while a scan runs; shows the progress bar and enables <see cref="CancelScanCommand"/> instead of <see cref="RefreshCommand"/>.</summary>
+    /// <summary>True while a scan runs; shows progress and enables <see cref="CancelScanCommand"/> instead of <see cref="RefreshCommand"/>.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(CancelScanCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowFirstScan), nameof(ShowResults), nameof(ShowProgressBar))]
     public partial bool IsBusy { get; private set; }
 
     /// <summary>Number of repositories scanned so far in the running scan.</summary>
@@ -148,6 +149,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>When the last successful scan was taken; null before the first one.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFirstScan), nameof(ShowResults), nameof(ShowProgressBar))]
     public partial DateTimeOffset? LastScanned { get; private set; }
 
     /// <summary>Subtitle under the heading, e.g. "Last scan 14:05 · 12 repositories"; empty before the first scan.</summary>
@@ -169,16 +171,33 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>True when no root folders are configured: the user must add some before anything can be shown.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowActivity), nameof(ShowEmptyState))]
+    [NotifyPropertyChangedFor(nameof(ShowActivity), nameof(ShowEmptyState), nameof(ShowFirstScan), nameof(ShowResults), nameof(ShowProgressBar))]
     public partial bool IsEmptyState { get; private set; }
 
     /// <summary>True while the settings page is shown in place of the activity view or empty state.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowActivity), nameof(ShowEmptyState))]
+    [NotifyPropertyChangedFor(nameof(ShowActivity), nameof(ShowEmptyState), nameof(ShowFirstScan), nameof(ShowResults), nameof(ShowProgressBar))]
     public partial bool IsSettingsOpen { get; private set; }
 
-    /// <summary>True when the toolbar range controls, repository list and timeline should be visible.</summary>
+    /// <summary>True when the toolbar range controls should be visible: there are folders and the settings page is closed.</summary>
     public bool ShowActivity => !IsEmptyState && !IsSettingsOpen;
+
+    /// <summary>
+    /// True while the first scan runs, before there is anything to show: the main area shows a "Scanning your
+    /// repositories" page with the progress, instead of an empty repository list and timeline.
+    /// </summary>
+    /// <remarks>
+    /// This is the case at every start and right after the first folders are added. Once a scan has
+    /// succeeded, later scans keep showing its results and use the progress bar under the toolbar
+    /// (<see cref="ShowProgressBar"/>). A failed or cancelled first scan ends the page too, so the error banner shows.
+    /// </remarks>
+    public bool ShowFirstScan => ShowActivity && IsBusy && LastScanned is null;
+
+    /// <summary>True when the repository list and timeline should be visible.</summary>
+    public bool ShowResults => ShowActivity && !ShowFirstScan;
+
+    /// <summary>True when the progress bar under the toolbar should be visible: a scan runs while earlier results are shown.</summary>
+    public bool ShowProgressBar => IsBusy && !ShowFirstScan;
 
     /// <summary>True when the "no folders yet" page should be visible.</summary>
     public bool ShowEmptyState => IsEmptyState && !IsSettingsOpen;

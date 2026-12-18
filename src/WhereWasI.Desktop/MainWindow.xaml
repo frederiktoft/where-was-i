@@ -318,8 +318,8 @@
             </StackPanel>
         </Grid>
 
-        <!-- Progress -->
-        <Grid Grid.Row="1" Margin="20,0,20,8" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+        <!-- Progress of a scan that refreshes results already shown (the first scan has its own page below) -->
+        <Grid Grid.Row="1" Margin="20,0,20,8" Visibility="{Binding ShowProgressBar, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -340,7 +340,7 @@
         </Border>
 
         <!-- Activity: overview + timeline -->
-        <Grid Grid.Row="3" Margin="20,0,20,20" Visibility="{Binding ShowActivity, Converter={StaticResource BoolToVisibility}}">
+        <Grid Grid.Row="3" Margin="20,0,20,20" Visibility="{Binding ShowResults, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="380" MinWidth="260" />
                 <ColumnDefinition Width="16" />
@@ -509,6 +509,20 @@
                 </Grid>
             </DockPanel>
         </Grid>
+
+        <!-- First scan: nothing to show yet, so say clearly that it is working -->
+        <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" Margin="20,0,20,80"
+                    Visibility="{Binding ShowFirstScan, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="56" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <TextBlock Text="Scanning your repositories…" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,8" />
+            <TextBlock TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource SecondaryText}" FontSize="14"
+                       Text="Reading the commits, uncommitted changes and branches of every repository in your folders. The timeline appears when the scan is done." />
+            <ProgressBar Height="6" Margin="0,24,0,0" Maximum="{Binding ProgressTotal}" Value="{Binding ProgressCompleted, Mode=OneWay}"
+                         IsIndeterminate="{Binding IsProgressIndeterminate}" />
+            <TextBlock Text="{Binding ProgressText}" HorizontalAlignment="Center" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"
+                       Style="{StaticResource SecondaryText}" FontSize="13" />
+        </StackPanel>
 
         <!-- Empty state -->
         <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Margin="20,0,20,80"
