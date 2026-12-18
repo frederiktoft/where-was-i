@@ -154,12 +154,13 @@ next to the executable when wanted.
   `win-x64` (or `win-arm64`) into one folder. It adds the README and a `portable` marker, then zips the
   folder and writes a SHA-256 file. It works in Windows PowerShell 5.1 and PowerShell 7.
 - **Zip contents (about 63 MB):**
-  - `WhereWasI.Desktop.exe` (58 MB) and `wherewasi.exe` (12 MB);
+  - `WhereWasI.GUI.exe` (58 MB) and `wherewasi.exe` (12 MB);
   - seven WPF native DLLs next to the desktop exe;
   - `README.md` and the `portable` marker.
-- **The desktop exe was renamed** from `WhereWasI.exe` to `WhereWasI.Desktop.exe`. Windows file names
-  ignore case, so `WhereWasI.exe` and `wherewasi.exe` cannot share a folder. The CLI keeps
-  `wherewasi`, the documented command name.
+- **The desktop exe is `WhereWasI.GUI.exe`,** not `WhereWasI.exe`. Windows file names ignore case, so
+  `WhereWasI.exe` and `wherewasi.exe` cannot share a folder. The CLI keeps `wherewasi`, the documented
+  command name. v0.1.0 shipped it as `WhereWasI.Desktop.exe`; it was renamed afterwards because "GUI"
+  says more plainly which of the two opens a window.
 - **Why the DLLs sit next to the exe:** WPF's mixed-mode `DirectWriteForwarder.dll` cannot be loaded
   from inside a single-file bundle (the app crashed at startup), so the desktop project publishes it
   next to the exe, together with WPF's native libraries.

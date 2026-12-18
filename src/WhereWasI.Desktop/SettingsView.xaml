@@ -1,7 +1,7 @@
 <!--
     Settings page, bound to SettingsViewModel: root folders, additional e-mails, default range, search
     depth, session gap, editor command and ticket pattern. Edits apply only on Save; Cancel runs the
-    window's CloseSettingsCommand.
+    window's CloseSettingsCommand. Below it, an About card with the version and a button for the About box.
 -->
 <UserControl x:Class="WhereWasI.Desktop.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -11,90 +11,109 @@
              xmlns:s="clr-namespace:WhereWasI.Presentation.Settings;assembly=WhereWasI.Presentation"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=s:SettingsViewModel}">
-    <Border Style="{StaticResource Card}" MaxWidth="720" Margin="20,0,20,20" Padding="24" VerticalAlignment="Top">
-        <StackPanel>
-            <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,16" />
+    <StackPanel MaxWidth="720" Margin="20,0,20,20" VerticalAlignment="Top">
+        <Border Style="{StaticResource Card}" Padding="24">
+            <StackPanel>
+                <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,16" />
 
-            <!-- Root folders -->
-            <TextBlock Text="Root folders" Style="{StaticResource SectionHeader}" FontSize="14" />
-            <TextBlock Text="Folders that contain git repositories. They are searched recursively." Style="{StaticResource SecondaryText}" Margin="0,2,0,8" />
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <ListBox ItemsSource="{Binding RootFolders}" SelectedItem="{Binding SelectedRootFolder}" MinHeight="90" MaxHeight="180" />
-                <StackPanel Grid.Column="1" Margin="8,0,0,0" MinWidth="110">
-                    <Button Content="Add folder…" Command="{Binding AddFolderCommand}" HorizontalAlignment="Stretch" />
-                    <Button Content="Remove" Command="{Binding RemoveFolderCommand}" HorizontalAlignment="Stretch" Margin="0,6,0,0" />
+                <!-- Root folders -->
+                <TextBlock Text="Root folders" Style="{StaticResource SectionHeader}" FontSize="14" />
+                <TextBlock Text="Folders that contain git repositories. They are searched recursively." Style="{StaticResource SecondaryText}" Margin="0,2,0,8" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox ItemsSource="{Binding RootFolders}" SelectedItem="{Binding SelectedRootFolder}" MinHeight="90" MaxHeight="180" />
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0" MinWidth="110">
+                        <Button Content="Add folder…" Command="{Binding AddFolderCommand}" HorizontalAlignment="Stretch" />
+                        <Button Content="Remove" Command="{Binding RemoveFolderCommand}" HorizontalAlignment="Stretch" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Additional e-mails -->
+                <TextBlock Text="Additional e-mails" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
+                <TextBlock Text="Commits by these addresses count as yours, in addition to user.email from git config." Style="{StaticResource SecondaryText}" Margin="0,2,0,8" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox Text="{Binding NewEmail, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="1" Content="Add" Command="{Binding AddEmailCommand}" Margin="8,0,0,0" MinWidth="110" />
+                    <ListBox Grid.Row="1" ItemsSource="{Binding AdditionalEmails}" SelectedItem="{Binding SelectedEmail}" MinHeight="60" MaxHeight="140" Margin="0,8,0,0" />
+                    <Button Grid.Row="1" Grid.Column="1" Content="Remove" Command="{Binding RemoveEmailCommand}" VerticalAlignment="Top" Margin="8,8,0,0" MinWidth="110" />
+                </Grid>
+
+                <!-- Default range, search depth and session gap (clamped on save) -->
+                <Grid Margin="0,20,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Default range (days)" Style="{StaticResource SectionHeader}" FontSize="14" />
+                        <TextBox Text="{Binding DefaultDays}" Margin="0,8,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Search depth (folder levels)" Style="{StaticResource SectionHeader}" FontSize="14" />
+                        <TextBox Text="{Binding DiscoveryMaxDepth}" Margin="0,8,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Session gap (minutes)" Style="{StaticResource SectionHeader}" FontSize="14" />
+                        <TextBox Text="{Binding SessionGapMinutes}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Editor command (empty = Visual Studio Code) -->
+                <TextBlock Text="Editor" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
+                <TextBlock Text="Program that opens a repository, given its folder: a name on the PATH or a full path. Leave empty to use Visual Studio Code."
+                           Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                <TextBox Text="{Binding EditorCommand, UpdateSourceTrigger=PropertyChanged}" />
+
+                <!-- Ticket pattern (empty = built-in), validated on save -->
+                <TextBlock Text="Ticket pattern" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
+                <TextBlock Text="Regular expression that finds ticket IDs in branch names and commit messages. Leave empty for IDs like ABC-123."
+                           Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                <TextBox Text="{Binding TicketPattern, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas" />
+                <TextBlock Text="{Binding TicketPatternError}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Visibility="{Binding HasTicketPatternError, Converter={StaticResource BoolToVisibility}}" />
+
+                <!-- Save error -->
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,16,0,0"
+                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+
+                <!-- Save / Cancel -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Command="{Binding SaveCommand}" MinWidth="100" />
+                    <Button Content="Cancel" Margin="8,0,0,0" MinWidth="100"
+                            Command="{Binding DataContext.CloseSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </StackPanel>
-            </Grid>
-
-            <!-- Additional e-mails -->
-            <TextBlock Text="Additional e-mails" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
-            <TextBlock Text="Commits by these addresses count as yours, in addition to user.email from git config." Style="{StaticResource SecondaryText}" Margin="0,2,0,8" />
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBox Text="{Binding NewEmail, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Grid.Column="1" Content="Add" Command="{Binding AddEmailCommand}" Margin="8,0,0,0" MinWidth="110" />
-                <ListBox Grid.Row="1" ItemsSource="{Binding AdditionalEmails}" SelectedItem="{Binding SelectedEmail}" MinHeight="60" MaxHeight="140" Margin="0,8,0,0" />
-                <Button Grid.Row="1" Grid.Column="1" Content="Remove" Command="{Binding RemoveEmailCommand}" VerticalAlignment="Top" Margin="8,8,0,0" MinWidth="110" />
-            </Grid>
-
-            <!-- Default range, search depth and session gap (clamped on save) -->
-            <Grid Margin="0,20,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="24" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="24" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="Default range (days)" Style="{StaticResource SectionHeader}" FontSize="14" />
-                    <TextBox Text="{Binding DefaultDays}" Margin="0,8,0,0" />
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="Search depth (folder levels)" Style="{StaticResource SectionHeader}" FontSize="14" />
-                    <TextBox Text="{Binding DiscoveryMaxDepth}" Margin="0,8,0,0" />
-                </StackPanel>
-                <StackPanel Grid.Column="4">
-                    <TextBlock Text="Session gap (minutes)" Style="{StaticResource SectionHeader}" FontSize="14" />
-                    <TextBox Text="{Binding SessionGapMinutes}" Margin="0,8,0,0" />
-                </StackPanel>
-            </Grid>
-
-            <!-- Editor command (empty = Visual Studio Code) -->
-            <TextBlock Text="Editor" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
-            <TextBlock Text="Program that opens a repository, given its folder: a name on the PATH or a full path. Leave empty to use Visual Studio Code."
-                       Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,8" />
-            <TextBox Text="{Binding EditorCommand, UpdateSourceTrigger=PropertyChanged}" />
-
-            <!-- Ticket pattern (empty = built-in), validated on save -->
-            <TextBlock Text="Ticket pattern" Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,20,0,0" />
-            <TextBlock Text="Regular expression that finds ticket IDs in branch names and commit messages. Leave empty for IDs like ABC-123."
-                       Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,8" />
-            <TextBox Text="{Binding TicketPattern, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas" />
-            <TextBlock Text="{Binding TicketPatternError}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
-                       Visibility="{Binding HasTicketPatternError, Converter={StaticResource BoolToVisibility}}" />
-
-            <!-- Save error -->
-            <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,16,0,0"
-                       Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
-
-            <!-- Save / Cancel -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-                <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Command="{Binding SaveCommand}" MinWidth="100" />
-                <Button Content="Cancel" Margin="8,0,0,0" MinWidth="100"
-                        Command="{Binding DataContext.CloseSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
             </StackPanel>
-        </StackPanel>
-    </Border>
+        </Border>
+
+        <!-- About: version and build, and the About box -->
+        <Border Style="{StaticResource Card}" Padding="24,16" Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="About" Style="{StaticResource SectionHeader}" FontSize="14" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,2,0,0">
+                        <Run Text="{Binding About.VersionText, Mode=OneWay}" /><Run Text="{Binding About.BuildText, Mode=OneWay, StringFormat=' · {0}', TargetNullValue=''}" />
+                    </TextBlock>
+                </StackPanel>
+                <Button Grid.Column="1" Content="About Where was I?" Command="{Binding ShowAboutCommand}" VerticalAlignment="Center" MinWidth="110" />
+            </Grid>
+        </Border>
+    </StackPanel>
 </UserControl>

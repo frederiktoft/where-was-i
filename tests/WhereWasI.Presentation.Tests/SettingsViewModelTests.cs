@@ -1,4 +1,5 @@
 using WhereWasI.Application.Abstractions;
+using WhereWasI.Presentation.About;
 using WhereWasI.Presentation.Settings;
 
 namespace WhereWasI.Presentation.Tests;
@@ -15,6 +16,9 @@ public sealed class SettingsViewModelTests
     /// <summary>The settings handed to the owner after each successful save.</summary>
     private readonly List<AppSettings> _saved = [];
 
+    /// <summary>Records the About boxes the view model opens.</summary>
+    private readonly FakeAboutDialog _aboutDialog = new();
+
     /// <summary>Creates the editor over <see cref="_store"/>, loaded with <paramref name="settings"/>.</summary>
     private SettingsViewModel Create(AppSettings settings)
     {
@@ -22,9 +26,21 @@ public sealed class SettingsViewModelTests
         {
             _saved.Add(s);
             return Task.CompletedTask;
-        });
+        }, FakeAboutDialog.Info, _aboutDialog);
         vm.Load(settings);
         return vm;
+    }
+
+    [Fact]
+    public void ShowAbout_opens_the_about_box_with_the_app_information()
+    {
+        var vm = Create(new AppSettings());
+
+        vm.ShowAboutCommand.Execute(null);
+
+        var shown = Assert.Single(_aboutDialog.Shown);
+        Assert.Same(FakeAboutDialog.Info, shown);
+        Assert.Same(shown, vm.About);
     }
 
     [Fact]

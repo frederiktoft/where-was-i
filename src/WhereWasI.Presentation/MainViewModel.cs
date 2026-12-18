@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using WhereWasI.Application.Abstractions;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
+using WhereWasI.Presentation.About;
 using WhereWasI.Presentation.Common;
 using WhereWasI.Presentation.Launching;
 using WhereWasI.Presentation.Overview;
@@ -21,7 +22,7 @@ namespace WhereWasI.Presentation;
 /// <para>
 /// This project deliberately has no WPF (or other UI framework) references: everything a view needs is
 /// exposed as bindable properties and commands, and the UI services (<see cref="IFolderPicker"/>,
-/// <see cref="IFolderLauncher"/> and <see cref="IClipboard"/>) are injected. Another XAML front end (Avalonia, MAUI) can bind to the same view models.
+/// <see cref="IFolderLauncher"/>, <see cref="IClipboard"/> and <see cref="IAboutDialog"/>) are injected. Another XAML front end (Avalonia, MAUI) can bind to the same view models.
 /// </para>
 /// <para>
 /// All members are meant to be used from the UI thread. Scan progress is reported through a
@@ -68,13 +69,17 @@ public sealed partial class MainViewModel : ObservableObject
     /// <param name="folderLauncher">Front-end service that opens a repository folder in another program.</param>
     /// <param name="clipboard">Front-end clipboard used by the timeline's "Copy as Markdown".</param>
     /// <param name="timeProvider">Clock and local time zone.</param>
+    /// <param name="about">Version, build and copyright, shown on the settings page.</param>
+    /// <param name="aboutDialog">Front-end About box, opened from the settings page.</param>
     public MainViewModel(
         IActivityScanner scanner,
         ISettingsStore settingsStore,
         IFolderPicker folderPicker,
         IFolderLauncher folderLauncher,
         IClipboard clipboard,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        AboutInfo about,
+        IAboutDialog aboutDialog)
     {
         _scanner = scanner;
         _settingsStore = settingsStore;
@@ -82,7 +87,7 @@ public sealed partial class MainViewModel : ObservableObject
         _timeProvider = timeProvider;
         Timeline = new TimelineViewModel(timeProvider, clipboard);
         Overview = new OverviewViewModel(timeProvider);
-        Settings = new SettingsViewModel(settingsStore, folderPicker, OnSettingsSavedAsync);
+        Settings = new SettingsViewModel(settingsStore, folderPicker, OnSettingsSavedAsync, about, aboutDialog);
 
         var today = LocalTime.Today(timeProvider).ToDateTime(TimeOnly.MinValue);
         CustomFrom = today.AddDays(-6);

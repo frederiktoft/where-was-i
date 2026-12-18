@@ -25,7 +25,7 @@ replaceable.
 | `WhereWasI.Application` | Ports (`IRepositoryDiscovery`, `IWorkingTreeReader`, `IBranchReader`, `IGitHistoryReader`, `IReflogReader`, `IGitIdentityReader`, `ISettingsStore`) and use cases: `IActivityScanner` (parallel scan, per-repository error isolation), `TimelineBuilder`, `RepositoryOverviewBuilder`, `WorkSessionEstimator`, `TicketGrouper`, `MarkdownExporter`. |
 | `WhereWasI.Infrastructure` | Adapters: runs the `git` command line and parses its machine-readable output, discovers repositories on disk, stores settings as JSON. |
 | `WhereWasI.Presentation` | MVVM view models (CommunityToolkit.Mvvm). No WPF references, so another XAML front end (Avalonia, MAUI) could reuse them; UI services (folder picker, clipboard, launching an editor or terminal) are ports. |
-| `WhereWasI.Desktop` | WPF views and composition root (Generic Host). |
+| `WhereWasI.Desktop` | WPF views and composition root (Generic Host). Builds `WhereWasI.GUI.exe`. |
 | `WhereWasI.Cli` | Command-line host. `--format json` is meant for scripts and LLM tooling. |
 
 Design decisions:

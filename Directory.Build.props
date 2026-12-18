@@ -7,5 +7,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <IsPackable>false</IsPackable>
+    <!-- Builds from source say so; releases pass the real version (eng/publish-portable.ps1 -Version). -->
+    <Version>0.0.0-dev</Version>
+    <Copyright>© 2026 Frederik Rex Rytter Toft. All rights reserved.</Copyright>
   </PropertyGroup>
 </Project>

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using WhereWasI.Application;
 using WhereWasI.Infrastructure;
 using WhereWasI.Presentation;
+using WhereWasI.Presentation.About;
 using WhereWasI.Presentation.Common;
 using WhereWasI.Presentation.Launching;
 
@@ -52,6 +53,8 @@ public partial class App : System.Windows.Application
             .AddInfrastructure()
             .AddSingleton<IFolderPicker, WpfFolderPicker>()
             .AddSingleton<IClipboard, WpfClipboard>()
+            .AddSingleton(WpfAboutDialog.ReadInfo())
+            .AddSingleton<IAboutDialog, WpfAboutDialog>()
             .AddSingleton(LaunchCommandResolver.ForCurrentProcess())
             .AddSingleton<IFolderLauncher, ProcessFolderLauncher>()
             .AddSingleton<MainViewModel>()

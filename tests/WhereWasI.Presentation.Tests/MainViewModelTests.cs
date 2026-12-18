@@ -27,7 +27,7 @@ public sealed class MainViewModelTests
     private MainViewModel Create(AppSettings settings, out FakeSettingsStore store, string? pickedFolder = null)
     {
         store = new FakeSettingsStore(settings);
-        return new MainViewModel(_scanner, store, new FakeFolderPicker(pickedFolder), _launcher, _clipboard, TestData.Clock());
+        return new MainViewModel(_scanner, store, new FakeFolderPicker(pickedFolder), _launcher, _clipboard, TestData.Clock(), FakeAboutDialog.Info, new FakeAboutDialog());
     }
 
     /// <summary>Default settings with one root folder, so the view model scans instead of showing the empty state.</summary>

@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhereWasI.Application.Abstractions;
+using WhereWasI.Presentation.About;
 using WhereWasI.Presentation.Common;
 
 namespace WhereWasI.Presentation.Settings;
@@ -24,6 +25,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Called after a successful save, so the owner can apply the new settings and rescan.</summary>
     private readonly Func<AppSettings, Task> _onSaved;
 
+    /// <summary>Front-end specific About box used by <see cref="ShowAboutCommand"/>.</summary>
+    private readonly IAboutDialog _aboutDialog;
+
     /// <summary>The settings being edited; the base for the saved copy, so fields without an editor are preserved.</summary>
     private AppSettings _loaded = new();
 
@@ -31,12 +35,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="store">Persists the settings on save.</param>
     /// <param name="folderPicker">Lets the user choose a root folder.</param>
     /// <param name="onSaved">Invoked with the saved settings after they were persisted; awaited by <see cref="SaveCommand"/>.</param>
-    public SettingsViewModel(ISettingsStore store, IFolderPicker folderPicker, Func<AppSettings, Task> onSaved)
+    /// <param name="about">Version, build and copyright, shown in the About section and box.</param>
+    /// <param name="aboutDialog">Shows the About box.</param>
+    public SettingsViewModel(ISettingsStore store, IFolderPicker folderPicker, Func<AppSettings, Task> onSaved, AboutInfo about, IAboutDialog aboutDialog)
     {
         _store = store;
         _folderPicker = folderPicker;
         _onSaved = onSaved;
+        About = about;
+        _aboutDialog = aboutDialog;
     }
+
+    /// <summary>Version, build and copyright, shown in the About section at the bottom of the page and in the About box.</summary>
+    public AboutInfo About { get; }
+
+    /// <summary>Opens the About box.</summary>
+    [RelayCommand]
+    private void ShowAbout() => _aboutDialog.Show(About);
 
     /// <summary>Folders searched for git repositories. Edited with <see cref="AddFolderCommand"/> and <see cref="RemoveFolderCommand"/>.</summary>
     public ObservableCollection<string> RootFolders { get; } = [];

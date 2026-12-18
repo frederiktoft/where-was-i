@@ -212,7 +212,7 @@ public sealed class TimelineViewModelTests
     {
         var scanner = new FakeScanner { Result = _ => TicketScan() };
         var store = new FakeSettingsStore(new AppSettings { RootFolders = [@"C:\src"], TicketPattern = "(" });
-        var vm = new MainViewModel(scanner, store, new FakeFolderPicker(null), new FakeFolderLauncher(), _clipboard, _clock);
+        var vm = new MainViewModel(scanner, store, new FakeFolderPicker(null), new FakeFolderLauncher(), _clipboard, _clock, FakeAboutDialog.Info, new FakeAboutDialog());
 
         await vm.InitializeAsync();
 

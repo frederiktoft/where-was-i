@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using WhereWasI.Application.Abstractions;
 using WhereWasI.Application.Scanning;
 using WhereWasI.Domain;
+using WhereWasI.Presentation.About;
 using WhereWasI.Presentation.Common;
 using WhereWasI.Presentation.Launching;
 
@@ -59,6 +60,19 @@ internal sealed class FakeFolderPicker(string? folder) : IFolderPicker
 {
     /// <summary>Returns the folder given to the constructor.</summary>
     public string? PickFolder() => folder;
+}
+
+/// <summary>An <see cref="IAboutDialog"/> that records what it was asked to show instead of opening a window.</summary>
+internal sealed class FakeAboutDialog : IAboutDialog
+{
+    /// <summary>The information for every About box "shown", in order.</summary>
+    public List<AboutInfo> Shown { get; } = [];
+
+    /// <summary>Records <paramref name="info"/>.</summary>
+    public void Show(AboutInfo info) => Shown.Add(info);
+
+    /// <summary>About information for tests that do not look at it.</summary>
+    public static AboutInfo Info { get; } = AboutInfo.FromMetadata("1.2.3+abcdef0123", "2026-12-18", "© 2026 Test", "https://example.com/repo");
 }
 
 /// <summary>An <see cref="IClipboard"/> that keeps the copied texts in memory, and can simulate a locked clipboard.</summary>

@@ -4,7 +4,7 @@
     single-file executables, so it runs on a machine without .NET.
 
 .DESCRIPTION
-    Publishes WhereWasI.Desktop.exe (desktop) and wherewasi.exe (CLI) into one folder, adds the README and a "portable"
+    Publishes WhereWasI.GUI.exe (desktop) and wherewasi.exe (CLI) into one folder, adds the README and a "portable"
     marker file that keeps the settings next to the executables, then zips the folder and writes its SHA-256.
     Used by the release workflow and for local builds.
 

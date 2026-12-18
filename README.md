@@ -42,7 +42,7 @@ Download the zip from the [latest release](https://github.com/frederiktoft/where
 unzip it anywhere and run the app. Nothing needs installing apart from git.
 
 - **Requirements:** 64-bit Windows, and [git](https://git-scm.com/) on your `PATH`.
-- **What's in the zip:** `WhereWasI.Desktop.exe` (the desktop app) and `wherewasi.exe` (the command
+- **What's in the zip:** `WhereWasI.GUI.exe` (the desktop app) and `wherewasi.exe` (the command
   line), plus a few supporting DLLs.
 - **SmartScreen:** the executables aren't signed, so Windows may warn the first time you run them.
   Choose **More info → Run anyway**. To check the download, compare its SHA-256 with the `.sha256` file
