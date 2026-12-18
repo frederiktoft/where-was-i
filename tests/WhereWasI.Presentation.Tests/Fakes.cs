@@ -72,7 +72,7 @@ internal sealed class FakeAboutDialog : IAboutDialog
     public void Show(AboutInfo info) => Shown.Add(info);
 
     /// <summary>About information for tests that do not look at it.</summary>
-    public static AboutInfo Info { get; } = AboutInfo.FromMetadata("1.2.3+abcdef0123", "2026-12-18", "© 2026 Test", "https://example.com/repo");
+    public static AboutInfo Info { get; } = AboutInfo.FromMetadata("1.2.3+abcdef0123", "2026-12-18", "© 2026 Test", "https://example.com/repo", "MIT");
 }
 
 /// <summary>An <see cref="IClipboard"/> that keeps the copied texts in memory, and can simulate a locked clipboard.</summary>

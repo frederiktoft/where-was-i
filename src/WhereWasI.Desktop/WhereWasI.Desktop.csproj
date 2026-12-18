@@ -21,6 +21,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="BuildDate" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd'))" />
     <AssemblyMetadata Include="RepositoryUrl" Value="https://github.com/frederiktoft/where-was-i" />
+    <AssemblyMetadata Include="License" Value="$(PackageLicenseExpression)" />
   </ItemGroup>
   <!--
     Single-file publish: WPF's DirectWriteForwarder.dll is a mixed-mode (C++/CLI) assembly, which .NET cannot load

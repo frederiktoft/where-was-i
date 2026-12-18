@@ -43,7 +43,7 @@ unzip it anywhere and run the app. Nothing needs installing apart from git.
 
 - **Requirements:** 64-bit Windows, and [git](https://git-scm.com/) on your `PATH`.
 - **What's in the zip:** `WhereWasI.GUI.exe` (the desktop app) and `wherewasi.exe` (the command
-  line), plus a few supporting DLLs.
+  line), plus a few supporting DLLs, this README and the license.
 - **SmartScreen:** the executables aren't signed, so Windows may warn the first time you run them.
   Choose **More info → Run anyway**. To check the download, compare its SHA-256 with the `.sha256` file
   attached to the release.
@@ -178,3 +178,10 @@ dotnet test WhereWasI.slnx
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised, design decisions, CI and
   how releases are built.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what's planned next.
+
+## License
+
+Copyright (c) 2026 Frederik Rex Rytter Toft.
+
+Where was I? is licensed under [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). Forks must preserve the
+applicable copyright and license notices and clearly distinguish themselves from the original project.

@@ -1,5 +1,5 @@
 <!--
-    The About box, bound to AboutInfo: name, version, build, the repository link and the copyright line.
+    The About box, bound to AboutInfo: name, version, build, the repository link, the copyright line and the license.
     Opened from the settings page by WpfAboutDialog; Close or Esc closes it.
 -->
 <Window x:Class="WhereWasI.Desktop.AboutWindow"
@@ -49,6 +49,17 @@
         </TextBlock>
 
         <TextBlock Text="{Binding Copyright}" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" FontSize="13" Margin="0,16,0,0" />
+        <TextBlock Text="{Binding LicenseText}" FontSize="13" Margin="0,2,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding LicenseText}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
 
         <Button Content="Close" HorizontalAlignment="Right" MinWidth="100" Margin="0,24,0,0" IsDefault="True" IsCancel="True" />
     </StackPanel>

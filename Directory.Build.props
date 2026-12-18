@@ -9,6 +9,10 @@
     <IsPackable>false</IsPackable>
     <!-- Builds from source say so; releases pass the real version (eng/publish-portable.ps1 -Version). -->
     <Version>0.0.0-dev</Version>
-    <Copyright>© 2026 Frederik Rex Rytter Toft. All rights reserved.</Copyright>
+    <Authors>Frederik Rex Rytter Toft</Authors>
+    <Company>Frederik Rex Rytter Toft</Company>
+    <Copyright>Copyright © 2026 Frederik Rex Rytter Toft</Copyright>
+    <!-- The license (see LICENSE); also shown in the desktop app's About box. -->
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

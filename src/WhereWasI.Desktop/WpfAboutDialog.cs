@@ -12,7 +12,7 @@ internal sealed class WpfAboutDialog : IAboutDialog
         new AboutWindow(info) { Owner = System.Windows.Application.Current.MainWindow }.ShowDialog();
 
     /// <summary>Reads the About information from this app's assembly attributes.</summary>
-    /// <returns>Version and commit from the informational version, the build date and repository URL from
+    /// <returns>Version and commit from the informational version, the build date, repository URL and license from
     /// <see cref="AssemblyMetadataAttribute"/>s set in the project file, and the copyright.</returns>
     public static AboutInfo ReadInfo()
     {
@@ -24,6 +24,7 @@ internal sealed class WpfAboutDialog : IAboutDialog
             assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             Metadata("BuildDate"),
             assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright,
-            Metadata("RepositoryUrl"));
+            Metadata("RepositoryUrl"),
+            Metadata("License"));
     }
 }

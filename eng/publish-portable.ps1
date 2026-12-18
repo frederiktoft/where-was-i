@@ -4,8 +4,8 @@
     single-file executables, so it runs on a machine without .NET.
 
 .DESCRIPTION
-    Publishes WhereWasI.GUI.exe (desktop) and wherewasi.exe (CLI) into one folder, adds the README and a "portable"
-    marker file that keeps the settings next to the executables, then zips the folder and writes its SHA-256.
+    Publishes WhereWasI.GUI.exe (desktop) and wherewasi.exe (CLI) into one folder, adds the README, the LICENSE and a
+    "portable" marker file that keeps the settings next to the executables, then zips the folder and writes its SHA-256.
     Used by the release workflow and for local builds.
 
     Only English resources are included (the app is English; .NET's own messages in 13 other languages are left
@@ -73,6 +73,7 @@ foreach ($project in $projects.Keys) {
 }
 
 Copy-Item (Join-Path $repository 'README.md') $staging
+Copy-Item (Join-Path $repository 'LICENSE') $staging
 Set-Content -Path (Join-Path $staging 'portable') -Encoding utf8 -Value @(
     'This file makes Where was I? keep its settings (settings.json) in this folder.'
     'To use %APPDATA%\WhereWasI\settings.json instead, delete this file and settings.json.'
