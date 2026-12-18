@@ -156,7 +156,7 @@ next to the executable when wanted.
 - **Zip contents (about 63 MB):**
   - `WhereWasI.GUI.exe` (58 MB) and `wherewasi.exe` (12 MB);
   - seven WPF native DLLs next to the desktop exe;
-  - `README.md`, `LICENSE` and the `portable` marker.
+  - `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the `portable` marker.
 - **The desktop exe is `WhereWasI.GUI.exe`,** not `WhereWasI.exe`. Windows file names ignore case, so
   `WhereWasI.exe` and `wherewasi.exe` cannot share a folder. The CLI keeps `wherewasi`, the documented
   command name. v0.1.0 shipped it as `WhereWasI.Desktop.exe`; it was renamed afterwards because "GUI"
@@ -205,9 +205,6 @@ next to the executable when wanted.
 - **ReadyToRun:** not measured; startup is already about 1 s.
 - **Code signing:** unsigned executables trigger SmartScreen warnings. Azure Trusted Signing is a
   low-cost option if it matters.
-- **Third-party notices:** the zip ships MIT-licensed code (.NET, WPF, CommunityToolkit.Mvvm,
-  Microsoft.Extensions, Spectre.Console, System.CommandLine) without their copyright notices; a
-  `THIRD-PARTY-NOTICES` file would cover that.
 - **Later:** a `winget` manifest and a Scoop bucket, once releases are regular.
 
 ## Decisions to make

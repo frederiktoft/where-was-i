@@ -76,6 +76,10 @@ Design decisions:
     Release; a version with a suffix (`0.2.0-beta.1`) is marked as a pre-release.
   - A manual run of the workflow only uploads the zip as a workflow artifact.
   - GitHub's generated release notes only list merged pull requests, so write a summary by hand.
+- **Third-party notices:** `THIRD-PARTY-NOTICES.txt` lists every third-party component in the executables
+  and reproduces its license; the publish script ships it in the zip. It is kept by hand: when a package
+  is added, add its copyright notice and license (from the package's nuspec and repository, and any
+  notices file it carries). Version bumps need no change.
 
 ## The trimmed CLI and JSON
 
