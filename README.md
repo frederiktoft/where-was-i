@@ -179,6 +179,9 @@ dotnet test WhereWasI.slnx
   how releases are built.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what's planned next.
 
+## AI usage disclosure
+This application has initially been almost exclusively created with Claude Opus 5.5. With that said, I have been a developer since 2008 and professionally since 2011, it has been created under my strict requirements and guidelines using my long time experience as a developer.
+
 ## License
 
 Copyright (c) 2026 Frederik Rex Rytter Toft.
