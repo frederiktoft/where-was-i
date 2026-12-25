@@ -175,9 +175,8 @@ Run the tests with:
 dotnet test WhereWasI.slnx
 ```
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised, design decisions, CI and
-  how releases are built.
-- [docs/ROADMAP.md](docs/ROADMAP.md): what's planned next.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organised and what to know when
+changing it.
 
 ## AI usage disclosure
 This application has initially been almost exclusively created with Claude Opus 5.5. With that said, I have been a developer since 2008 and professionally since 2011, it has been created under my strict requirements and guidelines using my long time experience as a developer.
